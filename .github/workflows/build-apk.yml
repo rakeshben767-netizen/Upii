@@ -77,7 +77,21 @@ jobs:
           fi
           echo "Confirmed ./debug.keystore is present for debug signing."
 
+      - name: Accept Android SDK licenses
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [ -n "$SDK_ROOT" ] && [ -x "${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            (yes || true) | "${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+            echo "Accepted Android SDK licenses using ${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager."
+          elif command -v sdkmanager >/dev/null 2>&1; then
+            (yes || true) | sdkmanager --licenses >/dev/null || true
+            echo "Accepted Android SDK licenses using sdkmanager on PATH."
+          else
+            echo "sdkmanager not found; continuing with runner default Android SDK configuration."
+          fi
+
       - name: Build debug APK
+        id: build_apk
         run: gradle :app:assembleDebug --stacktrace --no-daemon
 
       - name: Verify debug APK
@@ -194,6 +208,7 @@ jobs:
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
+          BUILD_OUTCOME: ${{ steps.build_apk.outcome }}
           RELEASE_OUTCOME: ${{ steps.publish_release.outcome }}
           VERIFY_OUTCOME: ${{ steps.verify_apk.outcome }}
           ARTIFACT_OUTCOME: ${{ steps.upload_artifact.outcome }}
@@ -221,6 +236,21 @@ jobs:
               echo "- **Release Page:** ${RELEASE_URL}"
               echo "- **APK Filename:** \`app-debug.apk\`"
               echo "- **Backup Artifact:** \`app-debug-apk\` remains available in GitHub Actions."
+            } >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$RELEASE_OUTCOME" = "skipped" ]; then
+            echo "::error::APK build or verification did not complete, so GitHub Release publishing was skipped."
+            echo "Build Debug APK outcome: ${BUILD_OUTCOME}"
+            echo "Verify Debug APK outcome: ${VERIFY_OUTCOME}"
+            echo "Backup Artifact outcome: ${ARTIFACT_OUTCOME}"
+            echo "Check the failed step log above to see the exact Gradle/SDK error."
+
+            {
+              echo "### APK Build Failed Before Release"
+              echo ""
+              echo "- **Build Debug APK:** ${BUILD_OUTCOME}"
+              echo "- **Verify Debug APK:** ${VERIFY_OUTCOME}"
+              echo "- **Backup Artifact (\`app-debug-apk\`):** ${ARTIFACT_OUTCOME}"
+              echo "- **GitHub Release:** skipped (no APK was produced)."
             } >> "$GITHUB_STEP_SUMMARY"
           else
             echo "::warning::GitHub Release publishing failed."
