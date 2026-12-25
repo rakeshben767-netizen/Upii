@@ -1,0 +1,6 @@
+{
+  "name": "PayLite",
+  "description": "UPI and Cash on Delivery checkout, FIFO payment queue, UTR verification, and direct payment links for merchants.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,389 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwnerEmail() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email == 'rakeshben35@gmail.com';
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        isOwnerEmail() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidUpi(v) {
+      return v is string && v.size() >= 5 && v.size() <= 120 &&
+             v.matches('^[a-zA-Z0-9._\\-]+@[a-zA-Z]{2,64}$');
+    }
+
+    function isValidUtr(v) {
+      return v is string && v.matches('^[0-9]{12}$');
+    }
+
+    function isRecentTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Entity Validation Blueprints ---
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.email is string && data.email.size() <= 200 &&
+             data.displayName is string && data.displayName.size() <= 120 &&
+             data.role in ['merchant', 'owner'] &&
+             data.planStatus in ['TRIAL', 'ACTIVE', 'EXPIRED', 'NONE'] &&
+             data.trialStartedAtEpochMs is int && data.trialStartedAtEpochMs >= 0 &&
+             data.trialLinksUsed is int && data.trialLinksUsed >= 0 && data.trialLinksUsed <= 100 &&
+             data.planExpiresAtEpochMs is int && data.planExpiresAtEpochMs >= 0 &&
+             (!('upiId' in data) || (data.upiId is string && data.upiId.size() <= 120)) &&
+             (!('payeeName' in data) || (data.payeeName is string && data.payeeName.size() <= 120)) &&
+             (!('businessName' in data) || (data.businessName is string && data.businessName.size() <= 120)) &&
+             (!('brandColorHex' in data) || (data.brandColorHex is string && data.brandColorHex.matches('^#[0-9A-Fa-f]{6}$'))) &&
+             (!('selectedBankCode' in data) || data.selectedBankCode in ['HDFC', 'ICICI', 'SBI', 'AXIS', 'KOTAK']) &&
+             (!('gmailConnectedEmail' in data) || (data.gmailConnectedEmail is string && data.gmailConnectedEmail.size() <= 200)) &&
+             (!('gmailConnectionState' in data) || data.gmailConnectionState in ['DISCONNECTED', 'PENDING_BACKEND', 'CONNECTED']) &&
+             (!('setupStep' in data) || (data.setupStep is int && data.setupStep >= 1 && data.setupStep <= 4)) &&
+             (!('webhookUrl' in data) || (data.webhookUrl is string && data.webhookUrl.size() <= 500)) &&
+             (!('apiKeyPreview' in data) || (data.apiKeyPreview is string && data.apiKeyPreview.size() <= 80)) &&
+             (!('webhookSecretPreview' in data) || (data.webhookSecretPreview is string && data.webhookSecretPreview.size() <= 80)) &&
+             data.languageCode is string && data.languageCode.size() >= 2 && data.languageCode.size() <= 10 &&
+             data.createdAt is timestamp &&
+             isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidMerchantSettings(data) {
+      return data.ownerUid is string && data.ownerUid.size() <= 128 &&
+             isValidUpi(data.upiId) &&
+             data.payeeName is string && data.payeeName.size() >= 1 && data.payeeName.size() <= 120 &&
+             data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 60 &&
+             data.brandColorHex is string && data.brandColorHex.matches('^#[0-9A-Fa-f]{6}$') &&
+             (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 500)) &&
+             (!('supportPhone' in data) || (data.supportPhone is string && data.supportPhone.size() <= 30)) &&
+             (!('supportEmail' in data) || (data.supportEmail is string && data.supportEmail.size() <= 160)) &&
+             (!('whatsappNumber' in data) || (data.whatsappNumber is string && data.whatsappNumber.size() <= 30)) &&
+             (!('webhookUrl' in data) || (data.webhookUrl is string && data.webhookUrl.size() <= 500)) &&
+             (!('webhookSecretHint' in data) || (data.webhookSecretHint is string && data.webhookSecretHint.size() <= 80)) &&
+             (!('apiKeyHint' in data) || (data.apiKeyHint is string && data.apiKeyHint.size() <= 80)) &&
+             (!('bankAlertSenders' in data) || (data.bankAlertSenders is string && data.bankAlertSenders.size() <= 1000)) &&
+             isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidSession(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.orderId is string && data.orderId.size() >= 1 && data.orderId.size() <= 120 &&
+             data.productTitle is string && data.productTitle.size() >= 1 && data.productTitle.size() <= 140 &&
+             (!('baseAmountPaise' in data) || (data.baseAmountPaise is int && data.baseAmountPaise >= 0 && data.baseAmountPaise <= 100000000)) &&
+             (!('uniquePaiseOffset' in data) || (data.uniquePaiseOffset is int && data.uniquePaiseOffset >= 0 && data.uniquePaiseOffset <= 99)) &&
+             data.amountPaise is int && data.amountPaise >= 100 && data.amountPaise <= 100000099 &&
+             isValidUpi(data.merchantUpiId) &&
+             data.payeeName is string && data.payeeName.size() >= 1 && data.payeeName.size() <= 120 &&
+             data.mode in ['UPI', 'COD'] &&
+             data.state in ['CREATED', 'QUEUED', 'ACTIVE', 'PROCESSING', 'UNDER_REVIEW', 'PAID', 'COD_PLACED', 'FAILED', 'EXPIRED', 'CANCELLED', 'RECONCILED', 'REFUND_NOTED'] &&
+             data.queuePosition is int && data.queuePosition >= 0 && data.queuePosition <= 10000 &&
+             (!('utr' in data) || data.utr == '' || isValidUtr(data.utr)) &&
+             data.bankAlertMatched is bool &&
+             (!('bankAlertNote' in data) || (data.bankAlertNote is string && data.bankAlertNote.size() <= 300)) &&
+             (!('autoDetected' in data) || data.autoDetected is bool) &&
+             (!('dkimVerifiedDomain' in data) || (data.dkimVerifiedDomain is string && data.dkimVerifiedDomain.size() <= 120)) &&
+             (!('webhookSignaturePreview' in data) || (data.webhookSignaturePreview is string && data.webhookSignaturePreview.size() <= 128)) &&
+             (!('webhookPayloadPreview' in data) || (data.webhookPayloadPreview is string && data.webhookPayloadPreview.size() <= 600)) &&
+             (!('returnUrl' in data) || (data.returnUrl is string && data.returnUrl.size() <= 500)) &&
+             (!('receiptNumber' in data) || (data.receiptNumber is string && data.receiptNumber.size() <= 80)) &&
+             data.expiresAtEpochMs is int && data.expiresAtEpochMs >= 0 &&
+             data.createdAt is timestamp &&
+             isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidQueueLock(data) {
+      return data.upiKey is string && data.upiKey.size() >= 1 && data.upiKey.size() <= 128 &&
+             data.activeSessionId is string && data.activeSessionId.size() <= 128 &&
+             data.activeExpiresAtEpochMs is int && data.activeExpiresAtEpochMs >= 0 &&
+             isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidUtrClaim(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
+             data.kind in ['SESSION', 'LINK', 'SUBSCRIPTION'] &&
+             data.amountPaise is int && data.amountPaise >= 100 && data.amountPaise <= 100000000 &&
+             isRecentTimestamp(data.createdAt);
+    }
+
+    function isValidPaymentLink(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             isValidUpi(data.upiId) &&
+             data.payeeName is string && data.payeeName.size() >= 1 && data.payeeName.size() <= 120 &&
+             data.amountPaise is int && data.amountPaise >= 100 && data.amountPaise <= 100000000 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 180)) &&
+             data.expiryEpochMs is int && data.expiryEpochMs >= 0 &&
+             data.creatorStatus in ['PENDING', 'COMPLETED', 'FAILED'] &&
+             (!('buyerUtr' in data) || data.buyerUtr == '' || isValidUtr(data.buyerUtr)) &&
+             data.buyerClaimState in ['NONE', 'UNDER_REVIEW', 'APPROVED', 'REJECTED'] &&
+             data.reportedCount is int && data.reportedCount >= 0 && data.reportedCount <= 100000 &&
+             data.disabled is bool &&
+             data.createdAt is timestamp &&
+             isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidAuditLog(data) {
+      return data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+             data.actorEmail is string && data.actorEmail.size() <= 200 &&
+             data.action is string && data.action.size() >= 1 && data.action.size() <= 80 &&
+             data.targetId is string && data.targetId.size() <= 128 &&
+             data.details is string && data.details.size() <= 500 &&
+             isRecentTimestamp(data.createdAt);
+    }
+
+    function isValidFunnelEvent(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.eventType in ['PAGE_OPENED', 'UPI_TAPPED', 'QR_DOWNLOADED', 'MARKED_PAID', 'APPROVED', 'FAILED', 'EXPIRED'] &&
+             data.mode in ['UPI', 'COD', 'LINK'] &&
+             isRecentTimestamp(data.createdAt);
+    }
+
+    function isValidSupportTicket(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.sessionId is string && data.sessionId.size() <= 128 &&
+             data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 120 &&
+             data.message is string && data.message.size() >= 5 && data.message.size() <= 1000 &&
+             data.status in ['OPEN', 'RESOLVED'] &&
+             data.createdAt is timestamp &&
+             isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidSubscriptionOrder(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userEmail is string && data.userEmail.size() <= 200 &&
+             data.amountPaise == 59900 &&
+             isValidUtr(data.utr) &&
+             data.status in ['UNDER_REVIEW', 'APPROVED', 'REJECTED'] &&
+             data.durationDays == 365 &&
+             data.createdAt is timestamp &&
+             isRecentTimestamp(data.updatedAt);
+    }
+
+    // --- Collection Match Rules ---
+
+    // Admins registry (read-only from client; seeded out-of-band or owner email check)
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && request.auth.uid == adminUid;
+      allow list, write: if false;
+    }
+
+    // User profiles: owner/admin read & plan approval; user updates only safe profile fields
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() && isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().role == (isOwnerEmail() ? 'owner' : 'merchant') &&
+                       incoming().planStatus == 'TRIAL' &&
+                       incoming().trialLinksUsed == 0 &&
+                       incoming().planExpiresAtEpochMs == 0 &&
+                       incoming().keys().hasAll(['userId', 'email', 'displayName', 'role', 'planStatus', 'trialStartedAtEpochMs', 'trialLinksUsed', 'planExpiresAtEpochMs', 'languageCode', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'displayName', 'role', 'planStatus', 'trialStartedAtEpochMs', 'trialLinksUsed', 'planExpiresAtEpochMs', 'upiId', 'payeeName', 'businessName', 'brandColorHex', 'selectedBankCode', 'gmailConnectedEmail', 'gmailConnectionState', 'setupStep', 'webhookUrl', 'apiKeyPreview', 'webhookSecretPreview', 'languageCode', 'createdAt', 'updatedAt']) &&
+                       isRecentTimestamp(incoming().createdAt) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() && isValidId(userId) && isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+        isAdmin() ||
+        (request.auth.uid == userId &&
+         incoming().role == existing().role &&
+         incoming().planStatus == existing().planStatus &&
+         incoming().planExpiresAtEpochMs == existing().planExpiresAtEpochMs &&
+         incoming().trialStartedAtEpochMs == existing().trialStartedAtEpochMs &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'upiId', 'payeeName', 'businessName', 'brandColorHex', 'selectedBankCode', 'gmailConnectedEmail', 'gmailConnectionState', 'setupStep', 'webhookUrl', 'apiKeyPreview', 'webhookSecretPreview', 'languageCode', 'trialLinksUsed', 'updatedAt']) &&
+         incoming().trialLinksUsed >= existing().trialLinksUsed &&
+         incoming().trialLinksUsed <= existing().trialLinksUsed + 1)
+      );
+
+      allow delete: if false;
+    }
+
+    // Merchant settings: readable by signed-in users for checkout display (no secrets stored); writable only by admin
+    match /merchant_settings/{ownerId} {
+      allow get: if isSignedIn() && isValidId(ownerId);
+      allow list: if isSignedIn();
+      allow create, update: if isAdmin() && isValidId(ownerId) && isValidMerchantSettings(incoming());
+      allow delete: if false;
+    }
+
+    // Payment sessions: strict buyer/admin isolation; buyers can NEVER mark PAID or RECONCILED
+    match /sessions/{sessionId} {
+      allow get: if isSignedIn() && isValidId(sessionId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() && isValidId(sessionId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().state in ['CREATED', 'QUEUED', 'ACTIVE'] &&
+                       incoming().bankAlertMatched == false &&
+                       incoming().keys().hasAll(['userId', 'orderId', 'productTitle', 'amountPaise', 'merchantUpiId', 'payeeName', 'mode', 'state', 'queuePosition', 'bankAlertMatched', 'expiresAtEpochMs', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'orderId', 'productTitle', 'baseAmountPaise', 'uniquePaiseOffset', 'amountPaise', 'merchantUpiId', 'payeeName', 'mode', 'state', 'queuePosition', 'utr', 'bankAlertMatched', 'bankAlertNote', 'autoDetected', 'dkimVerifiedDomain', 'webhookSignaturePreview', 'webhookPayloadPreview', 'returnUrl', 'receiptNumber', 'expiresAtEpochMs', 'createdAt', 'updatedAt']) &&
+                       isRecentTimestamp(incoming().createdAt) &&
+                       isValidSession(incoming());
+
+      allow update: if isSignedIn() && isValidId(sessionId) && isValidSession(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().orderId == existing().orderId &&
+                       incoming().amountPaise == existing().amountPaise &&
+                       incoming().merchantUpiId == existing().merchantUpiId &&
+                       incoming().createdAt == existing().createdAt && (
+        isAdmin() ||
+        (existing().userId == request.auth.uid &&
+         !(existing().state in ['PAID', 'RECONCILED', 'REFUND_NOTED']) &&
+         incoming().state in ['QUEUED', 'ACTIVE', 'PROCESSING', 'UNDER_REVIEW', 'COD_PLACED', 'EXPIRED', 'CANCELLED'] &&
+         incoming().bankAlertMatched == existing().bankAlertMatched &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['mode', 'state', 'queuePosition', 'utr', 'bankAlertNote', 'expiresAtEpochMs', 'updatedAt']))
+      );
+
+      allow delete: if false;
+    }
+
+    // Queue lock per UPI ID for transactional FIFO active slot enforcement
+    match /queue_locks/{upiKey} {
+      allow get: if isSignedIn() && isValidId(upiKey);
+      allow list: if false;
+      allow create, update: if isSignedIn() && isValidId(upiKey) && isValidQueueLock(incoming());
+      allow delete: if false;
+    }
+
+    // Global UTR uniqueness claim: create-only, never overwrite or delete!
+    match /utr_claims/{utr} {
+      allow get: if isSignedIn() && isValidUtr(utr);
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidUtr(utr) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'targetId', 'kind', 'amountPaise', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'targetId', 'kind', 'amountPaise', 'createdAt']) &&
+                       isValidUtrClaim(incoming());
+      allow update, delete: if false;
+    }
+
+    // Direct-to-merchant payment links: get by ID allowed; list strictly scoped to owner/admin; amount & UPI immutable
+    match /payment_links/{linkId} {
+      allow get: if isSignedIn() && isValidId(linkId);
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() && isValidId(linkId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().creatorStatus == 'PENDING' &&
+                       incoming().buyerClaimState == 'NONE' &&
+                       incoming().reportedCount == 0 &&
+                       incoming().disabled == false &&
+                       incoming().keys().hasAll(['userId', 'upiId', 'payeeName', 'amountPaise', 'expiryEpochMs', 'creatorStatus', 'buyerClaimState', 'reportedCount', 'disabled', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'upiId', 'payeeName', 'amountPaise', 'note', 'expiryEpochMs', 'creatorStatus', 'buyerUtr', 'buyerClaimState', 'reportedCount', 'disabled', 'createdAt', 'updatedAt']) &&
+                       isRecentTimestamp(incoming().createdAt) &&
+                       isValidPaymentLink(incoming());
+
+      allow update: if isSignedIn() && isValidId(linkId) && isValidPaymentLink(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().upiId == existing().upiId &&
+                       incoming().amountPaise == existing().amountPaise &&
+                       incoming().createdAt == existing().createdAt && (
+        isAdmin() ||
+        // Creator updates creatorStatus or approves/rejects buyer claim
+        (existing().userId == request.auth.uid &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['creatorStatus', 'buyerClaimState', 'updatedAt'])) ||
+        // Payer submits "I have paid" + UTR claim on active link
+        (!existing().disabled &&
+         existing().buyerClaimState in ['NONE', 'REJECTED'] &&
+         incoming().buyerClaimState == 'UNDER_REVIEW' &&
+         isValidUtr(incoming().buyerUtr) &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['buyerUtr', 'buyerClaimState', 'updatedAt'])) ||
+        // Any signed-in payer can report a suspicious link (increment by 1 only)
+        (incoming().reportedCount == existing().reportedCount + 1 &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['reportedCount', 'updatedAt']))
+      );
+
+      allow delete: if isSignedIn() && isValidId(linkId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // Audit log: append-only by admin
+    match /audit_logs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() && isValidId(logId) &&
+                       incoming().actorUid == request.auth.uid &&
+                       isValidAuditLog(incoming());
+      allow update, delete: if false;
+    }
+
+    // Funnel events: privacy-safe telemetry (no PII)
+    match /funnel_events/{eventId} {
+      allow get, list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(eventId) &&
+                       incoming().userId == request.auth.uid &&
+                       isValidFunnelEvent(incoming());
+      allow update, delete: if false;
+    }
+
+    // Support tickets: owner creates & reads own; admin reads & resolves
+    match /support_tickets/{ticketId} {
+      allow get: if isSignedIn() && isValidId(ticketId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() && isValidId(ticketId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'OPEN' &&
+                       isRecentTimestamp(incoming().createdAt) &&
+                       isValidSupportTicket(incoming());
+
+      allow update: if isAdmin() && isValidId(ticketId) && isValidSupportTicket(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // Subscription requests (Rs 599/yr): user creates UNDER_REVIEW; only admin approves/rejects
+    match /subscriptions/{subId} {
+      allow get: if isSignedIn() && isValidId(subId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() && isValidId(subId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'UNDER_REVIEW' &&
+                       isRecentTimestamp(incoming().createdAt) &&
+                       isValidSubscriptionOrder(incoming());
+
+      allow update: if isAdmin() && isValidId(subId) && isValidSubscriptionOrder(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().utr == existing().utr &&
+                       incoming().amountPaise == existing().amountPaise &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if false;
+    }
+  }
+}

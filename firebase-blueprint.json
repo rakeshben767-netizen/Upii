@@ -1,0 +1,232 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated PayLite user account, merchant profile, language preference, and subscription status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "description": "Google account email" },
+        "displayName": { "type": "string", "description": "Display name" },
+        "role": { "type": "string", "enum": ["merchant", "owner"] },
+        "planStatus": { "type": "string", "enum": ["TRIAL", "ACTIVE", "EXPIRED", "NONE"] },
+        "trialStartedAtEpochMs": { "type": "integer", "description": "Epoch ms when 7-day trial started" },
+        "trialLinksUsed": { "type": "integer", "description": "Number of links created during free trial (max 10)" },
+        "planExpiresAtEpochMs": { "type": "integer", "description": "Epoch ms when paid yearly plan expires" },
+        "upiId": { "type": "string", "description": "Default UPI ID for collecting payments" },
+        "payeeName": { "type": "string", "description": "Default payee display name" },
+        "businessName": { "type": "string", "description": "Seller business display name shown on checkout" },
+        "brandColorHex": { "type": "string", "description": "Seller checkout brand hex color" },
+        "selectedBankCode": { "type": "string", "enum": ["HDFC", "ICICI", "SBI", "AXIS", "KOTAK"] },
+        "gmailConnectedEmail": { "type": "string", "description": "Gmail address receiving bank alerts" },
+        "gmailConnectionState": { "type": "string", "enum": ["DISCONNECTED", "PENDING_BACKEND", "CONNECTED"] },
+        "setupStep": { "type": "integer", "description": "Setup wizard progress step (1-4)" },
+        "webhookUrl": { "type": "string", "description": "Seller webhook callback URL" },
+        "apiKeyPreview": { "type": "string", "description": "Non-secret masked API key preview" },
+        "webhookSecretPreview": { "type": "string", "description": "Non-secret masked webhook secret preview" },
+        "languageCode": { "type": "string", "description": "Selected UI language ISO code" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "email", "displayName", "role", "planStatus", "trialStartedAtEpochMs", "trialLinksUsed", "planExpiresAtEpochMs", "languageCode", "createdAt", "updatedAt"]
+    },
+    "MerchantSettings": {
+      "title": "MerchantSettings",
+      "description": "Single-merchant configuration for UPI checkout, branding, support, and bank alert sender allowlist.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "upiId": { "type": "string" },
+        "payeeName": { "type": "string" },
+        "appName": { "type": "string" },
+        "logoUrl": { "type": "string" },
+        "brandColorHex": { "type": "string" },
+        "supportPhone": { "type": "string" },
+        "supportEmail": { "type": "string" },
+        "whatsappNumber": { "type": "string" },
+        "webhookUrl": { "type": "string" },
+        "webhookSecretHint": { "type": "string" },
+        "apiKeyHint": { "type": "string" },
+        "bankAlertSenders": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "upiId", "payeeName", "appName", "brandColorHex", "updatedAt"]
+    },
+    "PaymentSession": {
+      "title": "PaymentSession",
+      "description": "Checkout session storing integer paise amount, FIFO queue slot, UPI/COD mode, UTR claim, and admin approval state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "orderId": { "type": "string" },
+        "productTitle": { "type": "string" },
+        "baseAmountPaise": { "type": "integer" },
+        "uniquePaiseOffset": { "type": "integer" },
+        "amountPaise": { "type": "integer" },
+        "merchantUpiId": { "type": "string" },
+        "payeeName": { "type": "string" },
+        "mode": { "type": "string", "enum": ["UPI", "COD"] },
+        "state": { "type": "string", "enum": ["CREATED", "QUEUED", "ACTIVE", "PROCESSING", "UNDER_REVIEW", "PAID", "COD_PLACED", "FAILED", "EXPIRED", "CANCELLED", "RECONCILED", "REFUND_NOTED"] },
+        "queuePosition": { "type": "integer" },
+        "utr": { "type": "string" },
+        "bankAlertMatched": { "type": "boolean" },
+        "bankAlertNote": { "type": "string" },
+        "autoDetected": { "type": "boolean" },
+        "dkimVerifiedDomain": { "type": "string" },
+        "webhookSignaturePreview": { "type": "string" },
+        "webhookPayloadPreview": { "type": "string" },
+        "returnUrl": { "type": "string" },
+        "receiptNumber": { "type": "string" },
+        "expiresAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "orderId", "productTitle", "amountPaise", "merchantUpiId", "payeeName", "mode", "state", "queuePosition", "bankAlertMatched", "expiresAtEpochMs", "createdAt", "updatedAt"]
+    },
+    "QueueLock": {
+      "title": "QueueLock",
+      "description": "Single active checkout slot lock per UPI ID enforced inside Firestore transactions.",
+      "type": "object",
+      "properties": {
+        "upiKey": { "type": "string" },
+        "activeSessionId": { "type": "string" },
+        "activeExpiresAtEpochMs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["upiKey", "activeSessionId", "activeExpiresAtEpochMs", "updatedAt"]
+    },
+    "UtrClaim": {
+      "title": "UtrClaim",
+      "description": "Global uniqueness record keyed by 12-digit UTR to prevent reuse.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "targetId": { "type": "string" },
+        "kind": { "type": "string", "enum": ["SESSION", "LINK", "SUBSCRIPTION"] },
+        "amountPaise": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "targetId", "kind", "amountPaise", "createdAt"]
+    },
+    "PaymentLink": {
+      "title": "PaymentLink",
+      "description": "Direct-to-merchant UPI payment link with immutable amount and UPI ID, creator status, and buyer UTR claim.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "upiId": { "type": "string" },
+        "payeeName": { "type": "string" },
+        "amountPaise": { "type": "integer" },
+        "note": { "type": "string" },
+        "expiryEpochMs": { "type": "integer" },
+        "creatorStatus": { "type": "string", "enum": ["PENDING", "COMPLETED", "FAILED"] },
+        "buyerUtr": { "type": "string" },
+        "buyerClaimState": { "type": "string", "enum": ["NONE", "UNDER_REVIEW", "APPROVED", "REJECTED"] },
+        "reportedCount": { "type": "integer" },
+        "disabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "upiId", "payeeName", "amountPaise", "expiryEpochMs", "creatorStatus", "buyerClaimState", "reportedCount", "disabled", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable append-only record of admin actions.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string" },
+        "actorEmail": { "type": "string" },
+        "action": { "type": "string" },
+        "targetId": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorEmail", "action", "targetId", "details", "createdAt"]
+    },
+    "FunnelEvent": {
+      "title": "FunnelEvent",
+      "description": "Privacy-safe checkout funnel telemetry event without PII.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "eventType": { "type": "string", "enum": ["PAGE_OPENED", "UPI_TAPPED", "QR_DOWNLOADED", "MARKED_PAID", "APPROVED", "FAILED", "EXPIRED"] },
+        "mode": { "type": "string", "enum": ["UPI", "COD", "LINK"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "eventType", "mode", "createdAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Buyer support request linked to a checkout session.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "sessionId": { "type": "string" },
+        "subject": { "type": "string" },
+        "message": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "RESOLVED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "sessionId", "subject", "message", "status", "createdAt", "updatedAt"]
+    },
+    "SubscriptionOrder": {
+      "title": "SubscriptionOrder",
+      "description": "Yearly Rs 599 plan payment request awaiting owner bank verification.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "amountPaise": { "type": "integer" },
+        "utr": { "type": "string" },
+        "status": { "type": "string", "enum": ["UNDER_REVIEW", "APPROVED", "REJECTED"] },
+        "durationDays": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userEmail", "amountPaise", "utr", "status", "durationDays", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles, trial quota, and server/owner-managed yearly plan state."
+    },
+    "/merchant_settings/{ownerId}": {
+      "schema": { "$ref": "#/entities/MerchantSettings" },
+      "description": "Owner merchant checkout settings and branding."
+    },
+    "/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/PaymentSession" },
+      "description": "Merchant checkout sessions with single-slot FIFO queue and UTR review."
+    },
+    "/queue_locks/{upiKey}": {
+      "schema": { "$ref": "#/entities/QueueLock" },
+      "description": "Atomic transaction lock ensuring one active session per UPI ID."
+    },
+    "/utr_claims/{utr}": {
+      "schema": { "$ref": "#/entities/UtrClaim" },
+      "description": "Global uniqueness lock preventing reuse of 12-digit UTR numbers."
+    },
+    "/payment_links/{linkId}": {
+      "schema": { "$ref": "#/entities/PaymentLink" },
+      "description": "Direct-to-merchant UPI payment links."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Append-only admin audit trail."
+    },
+    "/funnel_events/{eventId}": {
+      "schema": { "$ref": "#/entities/FunnelEvent" },
+      "description": "Privacy-safe checkout conversion funnel events."
+    },
+    "/support_tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Buyer support tickets."
+    },
+    "/subscriptions/{subId}": {
+      "schema": { "$ref": "#/entities/SubscriptionOrder" },
+      "description": "Rs 599/year subscription payment claims."
+    }
+  }
+}
