@@ -65,6 +65,7 @@ import com.example.data.PayLiteRepository
 import com.example.data.UiState
 import com.example.domain.AppStrings
 import com.example.ui.AppTab
+import com.example.ui.OfflinePreviewAppShell
 import com.example.ui.PayLiteViewModel
 import com.example.data.SessionState
 import com.example.ui.components.BrandedCheckoutSheet
@@ -108,6 +109,7 @@ private fun PayLiteRoot() {
     val firebaseAuth = remember(context) { getFirebaseAuthOrNull(context) }
 
     var currentUser by remember(firebaseAuth) { mutableStateOf(firebaseAuth?.currentUser) }
+    var showOfflinePreview by remember { mutableStateOf(false) }
 
     DisposableEffect(firebaseAuth) {
         if (firebaseAuth == null) {
@@ -134,8 +136,17 @@ private fun PayLiteRoot() {
     }
 
     val user = currentUser
-    if (user == null || firebaseAuth == null) {
-        AuthScreen(onAuthSuccess = { currentUser = firebaseAuth?.currentUser })
+    if (firebaseAuth == null && showOfflinePreview) {
+        OfflinePreviewAppShell(onExitPreview = { showOfflinePreview = false })
+    } else if (user == null || firebaseAuth == null) {
+        AuthScreen(
+            onAuthSuccess = { currentUser = firebaseAuth?.currentUser },
+            onOpenOfflinePreview = if (firebaseAuth == null) {
+                { showOfflinePreview = true }
+            } else {
+                null
+            }
+        )
     } else {
         key(user.uid) {
             val dbId = remember(context) { context.getString(R.string.firestore_database_id) }

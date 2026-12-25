@@ -66,6 +66,7 @@ import com.example.ui.theme.OnErrorContainer
 @Composable
 fun AuthScreen(
     onAuthSuccess: () -> Unit,
+    onOpenOfflinePreview: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -78,12 +79,7 @@ fun AuthScreen(
         }
     }
     var isLoading by remember { mutableStateOf(false) }
-    var errorMessage by remember(firebaseReady) {
-        mutableStateOf<String?>(
-            if (firebaseReady) null
-            else "Firebase is not configured in this APK build (missing google-services.json). Google Sign-In requires a Firebase-configured build."
-        )
-    }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
 
     val previewPainter = if (LocalInspectionMode.current) {
         painterResource(R.drawable.paylite_hero_1798193822689)
@@ -176,7 +172,21 @@ fun AuthScreen(
                         Spacer(Modifier.height(10.dp))
                         FeatureBullet(Icons.Outlined.VerifiedUser, "Owner bank verification before any order is marked PAID")
 
-                        if (!errorMessage.isNullOrBlank()) {
+                        if (!firebaseReady && onOpenOfflinePreview != null) {
+                            Spacer(Modifier.height(14.dp))
+                            Surface(
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                shape = MaterialTheme.shapes.small,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "Offline Preview Mode • Cloud sync is disabled in this standalone build. Explore all PayLite features locally on this device.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(12.dp)
+                                )
+                            }
+                        } else if (!errorMessage.isNullOrBlank()) {
                             Spacer(Modifier.height(14.dp))
                             Surface(
                                 color = ErrorContainer,
@@ -194,56 +204,69 @@ fun AuthScreen(
 
                         Spacer(Modifier.height(20.dp))
 
-                        Button(
-                            onClick = {
-                                if (!firebaseReady) {
-                                    errorMessage = "Firebase is not configured in this APK build (missing google-services.json). Google Sign-In requires a Firebase-configured build."
-                                    return@Button
-                                }
-                                val cm = credentialManager ?: run {
-                                    errorMessage = "Credential Manager is unavailable on this device."
-                                    return@Button
-                                }
-                                errorMessage = null
-                                isLoading = true
-                                onGoogleSignInClicked(
-                                    context = context,
-                                    credentialManager = cm,
-                                    onAuthSuccess = {
-                                        isLoading = false
-                                        onAuthSuccess()
-                                    },
-                                    onAuthError = { msg ->
-                                        isLoading = false
-                                        errorMessage = msg
-                                    },
-                                    scope = scope,
-                                    onAuthCancelled = {
-                                        isLoading = false
-                                    }
-                                )
-                            },
-                            enabled = !isLoading,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(54.dp)
-                                .testTag("google_sign_in_button")
-                        ) {
-                            if (isLoading) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(22.dp),
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    strokeWidth = 2.dp
-                                )
-                                Spacer(Modifier.width(10.dp))
-                                Text("Signing in...")
-                            } else {
+                        if (!firebaseReady && onOpenOfflinePreview != null) {
+                            Button(
+                                onClick = onOpenOfflinePreview,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(54.dp)
+                                    .testTag("open_offline_preview_button")
+                            ) {
                                 Text(
-                                    text = "Sign in with Google",
+                                    text = "Open Offline Preview",
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                                 )
+                            }
+                        } else {
+                            Button(
+                                onClick = {
+                                    val cm = credentialManager ?: run {
+                                        errorMessage = "Credential Manager is unavailable on this device."
+                                        return@Button
+                                    }
+                                    errorMessage = null
+                                    isLoading = true
+                                    onGoogleSignInClicked(
+                                        context = context,
+                                        credentialManager = cm,
+                                        onAuthSuccess = {
+                                            isLoading = false
+                                            onAuthSuccess()
+                                        },
+                                        onAuthError = { msg ->
+                                            isLoading = false
+                                            errorMessage = msg
+                                        },
+                                        scope = scope,
+                                        onAuthCancelled = {
+                                            isLoading = false
+                                        }
+                                    )
+                                },
+                                enabled = !isLoading,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(54.dp)
+                                    .testTag("google_sign_in_button")
+                            ) {
+                                if (isLoading) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(22.dp),
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                        strokeWidth = 2.dp
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    Text("Signing in...")
+                                } else {
+                                    Text(
+                                        text = "Sign in with Google",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                                    )
+                                }
                             }
                         }
                     }
