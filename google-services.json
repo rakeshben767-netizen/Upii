@@ -1,0 +1,84 @@
+{
+  "project_info": {
+    "project_number": "987838382880",
+    "project_id": "gen-lang-client-0762102754",
+    "storage_bucket": "gen-lang-client-0762102754.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:987838382880:android:fc037043814449a9960d45",
+        "android_client_info": {
+          "package_name": "com.aistudio.paylite.rxkmtp"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "987838382880-5isnia4ol9h4rd66ss73khn9g5njhnrt.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.paylite.rxkmtp",
+            "certificate_hash": "7999d95a7c04ca3d3448bde97ed573690eb3c36d"
+          }
+        },
+        {
+          "client_id": "987838382880-9d3pjv30qmri8gt7pbp1io845g1ecu5d.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAeiP0iTFLvpMHj0ji__9a5onHa_uncN-U"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "987838382880-9d3pjv30qmri8gt7pbp1io845g1ecu5d.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:987838382880:android:3c64b45649ff73e0960d45",
+        "android_client_info": {
+          "package_name": "com.aistudio.rexai.kqvzxm"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "987838382880-442m06fh2jguit26rinuohnmt6a2kbec.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.rexai.kqvzxm",
+            "certificate_hash": "97fa2d61ba2f6717dae304a16a22ff9e47aaa28d"
+          }
+        },
+        {
+          "client_id": "987838382880-9d3pjv30qmri8gt7pbp1io845g1ecu5d.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAeiP0iTFLvpMHj0ji__9a5onHa_uncN-U"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "987838382880-9d3pjv30qmri8gt7pbp1io845g1ecu5d.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
