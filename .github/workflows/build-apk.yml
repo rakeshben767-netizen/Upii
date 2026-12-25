@@ -77,22 +77,55 @@ jobs:
           fi
           echo "Confirmed ./debug.keystore is present for debug signing."
 
-      - name: Accept Android SDK licenses
+      - name: Accept Android SDK licenses and install SDK 37.0
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          SDKMANAGER=""
           if [ -n "$SDK_ROOT" ] && [ -x "${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" ]; then
-            (yes || true) | "${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
-            echo "Accepted Android SDK licenses using ${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager."
+            SDKMANAGER="${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
           elif command -v sdkmanager >/dev/null 2>&1; then
-            (yes || true) | sdkmanager --licenses >/dev/null || true
-            echo "Accepted Android SDK licenses using sdkmanager on PATH."
+            SDKMANAGER="$(command -v sdkmanager)"
+          fi
+          if [ -n "$SDKMANAGER" ]; then
+            (yes || true) | "$SDKMANAGER" --licenses >/dev/null || true
+            echo "Accepted Android SDK licenses using ${SDKMANAGER}."
+            PACKAGES=()
+            if [ -z "$SDK_ROOT" ] || [ ! -d "${SDK_ROOT}/platforms/android-37.0" ]; then
+              PACKAGES+=("platforms;android-37.0")
+            fi
+            if [ -z "$SDK_ROOT" ] || [ ! -d "${SDK_ROOT}/build-tools/37.0.0" ]; then
+              PACKAGES+=("build-tools;37.0.0")
+            fi
+            if [ "${#PACKAGES[@]}" -gt 0 ]; then
+              echo "Installing missing SDK packages: ${PACKAGES[*]}"
+              if ! (yes || true) | "$SDKMANAGER" --install "${PACKAGES[@]}"; then
+                echo "::warning::sdkmanager could not install ${PACKAGES[*]}; continuing to let Gradle attempt resolution."
+              fi
+            else
+              echo "Android SDK Platform 37.0 and Build-Tools 37.0.0 are already installed."
+            fi
           else
             echo "sdkmanager not found; continuing with runner default Android SDK configuration."
           fi
 
       - name: Build debug APK
         id: build_apk
-        run: gradle :app:assembleDebug --stacktrace --no-daemon
+        run: |
+          set -o pipefail
+          LOG_FILE="${RUNNER_TEMP:-/tmp}/gradle-build.log"
+          if ! gradle :app:assembleDebug --stacktrace --no-daemon 2>&1 | tee "$LOG_FILE"; then
+            ERR_SUMMARY="$(grep -m1 -E '^(e: |FAILURE:|> |Caused by:|Execution failed)' "$LOG_FILE" || tail -n 1 "$LOG_FILE" || echo "See step summary for details")"
+            echo "::error::Gradle build failed: ${ERR_SUMMARY}"
+            {
+              echo "### Gradle Build Failure Details"
+              echo '```text'
+              grep -n -E '^(e: |FAILURE:|> |\* What went wrong:|Caused by:|Execution failed)' "$LOG_FILE" | head -n 40 || true
+              echo "--- Last 80 lines ---"
+              tail -n 80 "$LOG_FILE"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
 
       - name: Verify debug APK
         id: verify_apk
