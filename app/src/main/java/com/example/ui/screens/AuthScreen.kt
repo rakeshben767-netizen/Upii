@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.auth.isFirebaseInitialized
 import com.example.auth.onGoogleSignInClicked
 import com.example.ui.theme.DeepEmerald
 import com.example.ui.theme.EmeraldBright
@@ -68,9 +69,21 @@ fun AuthScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val firebaseReady = remember(context) { isFirebaseInitialized(context) }
+    val credentialManager = remember(context) {
+        try {
+            CredentialManager.create(context)
+        } catch (_: Exception) {
+            null
+        }
+    }
     var isLoading by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var errorMessage by remember(firebaseReady) {
+        mutableStateOf<String?>(
+            if (firebaseReady) null
+            else "Firebase is not configured in this APK build (missing google-services.json). Google Sign-In requires a Firebase-configured build."
+        )
+    }
 
     val previewPainter = if (LocalInspectionMode.current) {
         painterResource(R.drawable.paylite_hero_1798193822689)
@@ -183,11 +196,19 @@ fun AuthScreen(
 
                         Button(
                             onClick = {
+                                if (!firebaseReady) {
+                                    errorMessage = "Firebase is not configured in this APK build (missing google-services.json). Google Sign-In requires a Firebase-configured build."
+                                    return@Button
+                                }
+                                val cm = credentialManager ?: run {
+                                    errorMessage = "Credential Manager is unavailable on this device."
+                                    return@Button
+                                }
                                 errorMessage = null
                                 isLoading = true
                                 onGoogleSignInClicked(
                                     context = context,
-                                    credentialManager = credentialManager,
+                                    credentialManager = cm,
                                     onAuthSuccess = {
                                         isLoading = false
                                         onAuthSuccess()

@@ -58,6 +58,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.auth.attemptAutoSignIn
+import com.example.auth.getFirebaseAuthOrNull
 import com.example.auth.signOutUser
 import com.example.data.MerchantSettings
 import com.example.data.PayLiteRepository
@@ -78,9 +79,7 @@ import com.example.ui.screens.PrivacyDisclosureSheet
 import com.example.ui.screens.SetupWizardScreen
 import com.example.ui.screens.StoreScreen
 import com.example.ui.theme.PayLiteTheme
-import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
 
 class MainActivity : ComponentActivity() {
@@ -99,24 +98,35 @@ class MainActivity : ComponentActivity() {
 private fun PayLiteRoot() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
-
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
-
-    DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { auth ->
-            currentUser = auth.currentUser
+    val credentialManager = remember(context) {
+        try {
+            CredentialManager.create(context)
+        } catch (_: Exception) {
+            null
         }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose { Firebase.auth.removeAuthStateListener(listener) }
+    }
+    val firebaseAuth = remember(context) { getFirebaseAuthOrNull(context) }
+
+    var currentUser by remember(firebaseAuth) { mutableStateOf(firebaseAuth?.currentUser) }
+
+    DisposableEffect(firebaseAuth) {
+        if (firebaseAuth == null) {
+            onDispose { }
+        } else {
+            val listener = FirebaseAuth.AuthStateListener { auth ->
+                currentUser = auth.currentUser
+            }
+            firebaseAuth.addAuthStateListener(listener)
+            onDispose { firebaseAuth.removeAuthStateListener(listener) }
+        }
     }
 
-    LaunchedEffect(Unit) {
-        if (currentUser == null) {
+    LaunchedEffect(firebaseAuth, credentialManager) {
+        if (firebaseAuth != null && credentialManager != null && currentUser == null) {
             attemptAutoSignIn(
                 context = context,
                 credentialManager = credentialManager,
-                onAuthSuccess = { currentUser = Firebase.auth.currentUser },
+                onAuthSuccess = { currentUser = firebaseAuth.currentUser },
                 onUnauthenticated = {},
                 scope = scope
             )
@@ -124,35 +134,47 @@ private fun PayLiteRoot() {
     }
 
     val user = currentUser
-    if (user == null) {
-        AuthScreen(onAuthSuccess = { currentUser = Firebase.auth.currentUser })
+    if (user == null || firebaseAuth == null) {
+        AuthScreen(onAuthSuccess = { currentUser = firebaseAuth?.currentUser })
     } else {
         key(user.uid) {
-            val vm: PayLiteViewModel = viewModel(
-                key = user.uid,
-                factory = viewModelFactory {
-                    initializer {
-                        val app = checkNotNull(this[APPLICATION_KEY])
-                        val dbId = app.getString(R.string.firestore_database_id)
-                        val db = FirebaseFirestore.getInstance(dbId)
-                        PayLiteViewModel(
-                            repository = PayLiteRepository(db),
-                            currentUserId = user.uid,
-                            userEmail = user.email.orEmpty(),
-                            displayName = user.displayName.orEmpty(),
-                            isOwnerVerified = user.isEmailVerified && user.email.equals("rakeshben35@gmail.com", ignoreCase = true)
-                        )
-                    }
+            val dbId = remember(context) { context.getString(R.string.firestore_database_id) }
+            val firestoreDb = remember(dbId) {
+                try {
+                    FirebaseFirestore.getInstance(dbId)
+                } catch (_: Exception) {
+                    null
                 }
-            )
-            PayLiteAppShell(
-                vm = vm,
-                onSignOut = {
-                    signOutUser(credentialManager, scope) {
-                        currentUser = null
+            }
+            if (firestoreDb == null) {
+                ErrorStateView("Firebase Firestore is not initialized in this build.")
+            } else {
+                val vm: PayLiteViewModel = viewModel(
+                    key = user.uid,
+                    factory = viewModelFactory {
+                        initializer {
+                            val app = checkNotNull(this[APPLICATION_KEY])
+                            val appDbId = app.getString(R.string.firestore_database_id)
+                            val db = FirebaseFirestore.getInstance(appDbId)
+                            PayLiteViewModel(
+                                repository = PayLiteRepository(db, firebaseAuth),
+                                currentUserId = user.uid,
+                                userEmail = user.email.orEmpty(),
+                                displayName = user.displayName.orEmpty(),
+                                isOwnerVerified = user.isEmailVerified && user.email.equals("rakeshben35@gmail.com", ignoreCase = true)
+                            )
+                        }
                     }
-                }
-            )
+                )
+                PayLiteAppShell(
+                    vm = vm,
+                    onSignOut = {
+                        signOutUser(credentialManager, scope) {
+                            currentUser = null
+                        }
+                    }
+                )
+            }
         }
     }
 }
