@@ -49,17 +49,27 @@ jobs:
         with:
           gradle-version: 9.3.1
 
-      - name: Create temporary debug keystore
+      - name: Restore fixed debug keystore (keeps SHA-1 permanent)
+        env:
+          SECRET_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
           set -euo pipefail
+          KEYTOOL_BIN="${JAVA_HOME}/bin/keytool"
+          if [ ! -x "$KEYTOOL_BIN" ]; then
+            echo "::error::keytool not found at ${KEYTOOL_BIN}."
+            exit 1
+          fi
+          KEYSTORE_SOURCE="existing"
           if [ -f ./debug.keystore ]; then
-            echo "Temporary ./debug.keystore already exists; skipping generation."
+            echo "./debug.keystore already exists; keeping it."
+          elif [ -n "${SECRET_KEYSTORE_B64:-}" ]; then
+            printf '%s' "$SECRET_KEYSTORE_B64" | tr -d ' \t\r\n' | base64 -d > ./debug.keystore
+            KEYSTORE_SOURCE="GitHub secret DEBUG_KEYSTORE_BASE64"
+          elif [ -f ./debug.keystore.base64 ]; then
+            tr -d ' \t\r\n' < ./debug.keystore.base64 | base64 -d > ./debug.keystore
+            KEYSTORE_SOURCE="repo debug.keystore.base64 (permanent fixed key)"
           else
-            KEYTOOL_BIN="${JAVA_HOME}/bin/keytool"
-            if [ ! -x "$KEYTOOL_BIN" ]; then
-              echo "::error::keytool not found at ${KEYTOOL_BIN}."
-              exit 1
-            fi
+            echo "::warning::No debug.keystore.base64 found; generating a temporary keystore (SHA-1 will change every build!)."
             "$KEYTOOL_BIN" -genkeypair \
               -v \
               -keystore ./debug.keystore \
@@ -70,12 +80,20 @@ jobs:
               -keyalg RSA \
               -keysize 2048 \
               -validity 10000
+            KEYSTORE_SOURCE="temporary random keystore"
           fi
-          if [ ! -f ./debug.keystore ]; then
-            echo "::error::./debug.keystore could not be created."
+          if [ ! -s ./debug.keystore ]; then
+            echo "::error::./debug.keystore is missing or empty."
             exit 1
           fi
-          echo "Confirmed ./debug.keystore is present for debug signing."
+          CERT_SHA1="$("$KEYTOOL_BIN" -list -v -keystore ./debug.keystore -storepass android -alias androiddebugkey | awk '/SHA1:/ {print $2; exit}')"
+          echo "Signing source: ${KEYSTORE_SOURCE}"
+          echo "Permanent APK SHA-1: ${CERT_SHA1}"
+          {
+            echo "### APK Signing Fingerprint"
+            echo "- **Source:** ${KEYSTORE_SOURCE}"
+            echo "- **SHA-1:** \`${CERT_SHA1}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Accept Android SDK licenses and install SDK 37.0
         run: |
