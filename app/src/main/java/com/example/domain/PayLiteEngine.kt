@@ -602,26 +602,26 @@ try {
             .replace(">", "\\u003e")
 
     /**
-     * Generates a 100% standalone, Zero-API, Razorpay-style HTML/JS checkout modal snippet.
+     * Generates a 100% standalone, Zero-API, cosmic neon PayLite HTML/JS checkout modal snippet.
      * - NO API key, NO external server URL, NO backend required (fixes "Payment system load nahi hua").
      * - Accepts ANY dynamic price from ₹1 to ₹1,00,00,00,000 (1 Billion).
      * - Auto-binds buttons with data-paylite-amount / data-amount-paise / data-price / .paylite-btn
      *   AND buttons labeled "Buy ₹473" / "Pay ₹694" so multi-product stores (Netlify/HTML/WordPress)
      *   work instantly with a single paste before </body>.
-     * - Renders a crisp pure-JS QR code inline (zero external QR API calls!) plus PhonePe, Google Pay,
-     *   Paytm, Any UPI App deep links, Copy UPI ID, Copy exact amount, 5-min timer, and "I have paid".
+     * - Renders a crisp pure-JS QR code inline (zero external QR API calls!) with NO UPI ID shown
+     *   under the QR, plus GPay/PhonePe/Paytm, Any UPI App, 5-min timer, and "I Have Paid".
      */
     fun buildZeroApiRazorpayWebsiteSnippet(
         upiId: String,
         businessName: String,
-        brandColorHex: String = "#009B5A",
+        brandColorHex: String = "#3B82F6",
         samplePricesRupees: List<Long> = listOf(250L, 473L, 600L, 449L, 299L),
     ): String {
         val safeUpi = escapeJsString(upiId.trim().ifBlank { "yourstore@okaxis" })
         val safeName = escapeJsString(businessName.trim().ifBlank { "My Store" })
-        val safeColor = brandColorHex.trim().takeIf { HEX_COLOR_REGEX.matches(it) } ?: "#009B5A"
+        val safeColor = brandColorHex.trim().takeIf { HEX_COLOR_REGEX.matches(it) } ?: "#3B82F6"
         val sampleBtns = samplePricesRupees.take(5).joinToString(" • ") { "₹$it" }
-        return """<!-- PayLite Instant Razorpay-Style UPI Checkout (Zero API • Zero Server Needed) -->
+        return """<!-- PayLite Cosmic Neon UPI Checkout (Zero API • Zero Server Needed) -->
 <!-- Paste ONCE before </body> on Netlify, HTML, WordPress, Shopify, or React. -->
 <!-- Works for ANY price ₹1 to ₹1,00,00,00,000 ($sampleBtns, etc.) automatically! -->
 <script>
@@ -634,6 +634,15 @@ try {
   };
   var timerId = null;
 
+  function fmtInrParts(n) {
+    var whole = Math.floor(n);
+    var dec = Math.round((n - whole) * 100);
+    if (dec === 100) { whole += 1; dec = 0; }
+    return {
+      whole: "₹" + whole.toLocaleString("en-IN"),
+      dec: "." + String(dec).padStart(2, "0")
+    };
+  }
   function fmtInr(n) {
     var hasDec = Math.round(n * 100) % 100 !== 0;
     return "₹" + n.toLocaleString("en-IN", { minimumFractionDigits: hasDec ? 2 : 0, maximumFractionDigits: 2 });
@@ -685,7 +694,6 @@ try {
     }
     return r;
   }
-  // [version, dataCap, ecPerBlk, blk1Count, blk1Len, blk2Count, blk2Len, alignCenters, verBits]
   var QSPEC = [
     [1,19,7,1,19,0,0,[],0],[2,34,10,1,34,0,0,[6,18],0],[3,55,15,1,55,0,0,[6,22],0],
     [4,80,20,1,80,0,0,[6,26],0],[5,108,26,1,108,0,0,[6,30],0],
@@ -767,7 +775,6 @@ try {
         }
         up = !up;
       }
-      // Format info: EC Level L (01), Mask 0 (000) -> 0x77C4
       var fmt = 0x77C4;
       for (var k2 = 0; k2 < 15; k2++) {
         var fb = (fmt >> k2) & 1;
@@ -778,13 +785,13 @@ try {
       for (var rr = 0; rr < sz; rr++) for (var cc2 = 0; cc2 < sz; cc2++) {
         if (m[rr][cc2]) d += "M" + (cc2 + q) + "," + (rr + q) + "h1v1h-1z";
       }
-      return '<svg viewBox="0 0 ' + vbSz + ' ' + vbSz + '" width="176" height="176" shape-rendering="crispEdges"><rect width="' + vbSz + '" height="' + vbSz + '" fill="#fff"/><path d="' + d + '" fill="' + esc(fg) + '"/></svg>';
+      return '<svg viewBox="0 0 ' + vbSz + ' ' + vbSz + '" width="188" height="188" shape-rendering="crispEdges"><rect width="' + vbSz + '" height="' + vbSz + '" fill="#fff"/><path d="' + d + '" fill="' + esc(fg) + '"/></svg>';
     } catch (_) { return ""; }
   }
 
   function close() {
     if (timerId) { clearInterval(timerId); timerId = null; }
-    var el = document.getElementById("paylite-rzp-overlay");
+    var el = document.getElementById("paylite-cosmic-overlay");
     if (el) el.remove();
   }
 
@@ -796,66 +803,112 @@ try {
     var title = String(opts.title || opts.description || "Order Payment").slice(0, 60);
     var orderId = String(opts.orderId || ("PL" + Date.now().toString().slice(-6)));
     var upiUri = buildUpi(amt, orderId + " " + title);
-    var qrSvg = makeQrSvg(upiUri, "#043927");
+    var qrSvg = makeQrSvg(upiUri, "#0A0F2E");
+    var parts = fmtInrParts(amt);
     var initials = CFG.name.split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w[0].toUpperCase(); }).join("") || "PL";
-    var highNote = amt > 100000 ? '<div style="background:#FEF3C7;color:#92400E;font-size:11px;padding:7px 10px;border-radius:10px;margin-top:8px;text-align:center">Bank/NPCI UPI apps usually limit a single transfer to ₹1,00,000.</div>' : "";
+    var highNote = amt > 100000 ? '<div style="background:rgba(120,53,15,.45);border:1px solid rgba(253,230,138,.4);color:#FDE68A;font-size:11px;padding:7px 10px;border-radius:10px;margin-top:10px;text-align:center;">Note: Bank/NPCI UPI apps usually limit a single transfer to ₹1,00,000.</div>' : "";
 
     var overlay = document.createElement("div");
-    overlay.id = "paylite-rzp-overlay";
-    overlay.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:rgba(4,24,16,.72);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:12px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;";
+    overlay.id = "paylite-cosmic-overlay";
+    overlay.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:rgba(2,4,14,.84);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:12px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;";
     overlay.innerHTML =
-      '<div style="width:100%;max-width:390px;max-height:94vh;overflow:auto;background:#fff;border-radius:20px;box-shadow:0 24px 64px rgba(0,0,0,.35);color:#0F172A;">' +
-        '<div style="background:linear-gradient(135deg,#043927,' + esc(CFG.color) + ');color:#fff;padding:16px 18px;display:flex;align-items:center;gap:12px;border-radius:20px 20px 0 0;">' +
-          '<div style="width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;flex-shrink:0;">' + esc(initials) + '</div>' +
-          '<div style="flex:1;min-width:0;">' +
-            '<div style="font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(CFG.name) + '</div>' +
-            '<div style="font-size:12px;opacity:.88;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(title) + ' • #' + esc(orderId) + '</div>' +
-            '<div style="display:inline-block;margin-top:4px;font-size:10px;font-weight:700;background:rgba(255,255,255,.18);padding:2px 8px;border-radius:99px;">0% Fee • Direct UPI</div>' +
+      '<div style="width:100%;max-width:400px;max-height:95vh;overflow:auto;border-radius:28px;border:1px solid rgba(165,180,252,.28);box-shadow:0 24px 70px rgba(0,0,0,.7),0 0 42px rgba(59,130,246,.22),0 0 64px rgba(168,85,247,.16);color:#fff;background:radial-gradient(circle at 20% 12%,rgba(34,211,238,.28),transparent 46%),radial-gradient(circle at 86% 24%,rgba(168,85,247,.34),transparent 48%),radial-gradient(circle at 50% 56%,rgba(37,99,235,.26),transparent 55%),radial-gradient(circle at 82% 88%,rgba(192,38,211,.24),transparent 48%),linear-gradient(180deg,#040615 0%,#0A0F2E 42%,#17144A 75%,#040615 100%);padding:14px 18px 20px;">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px;">' +
+          '<button id="pl-close" aria-label="Close" style="width:38px;height:38px;border-radius:99px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#fff;font-size:20px;line-height:1;cursor:pointer;flex-shrink:0;">‹</button>' +
+          '<div style="display:flex;align-items:center;gap:6px;">' +
+            '<span style="width:24px;height:24px;border-radius:7px;background:linear-gradient(135deg,#22D3EE,#3B82F6);display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:14px;color:#fff;">⚡</span>' +
+            '<span style="font-size:20px;font-weight:800;font-style:italic;letter-spacing:-0.4px;">PayLite</span>' +
           '</div>' +
-          '<button id="pl-close" aria-label="Close" style="width:36px;height:36px;border-radius:99px;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:20px;cursor:pointer;flex-shrink:0;">×</button>' +
+          '<div style="font-size:9.5px;font-weight:700;letter-spacing:.4px;padding:5px 9px;border-radius:99px;background:rgba(7,26,47,.75);border:1px solid rgba(52,211,153,.72);color:#fff;white-space:nowrap;">🛡 100% SECURE</div>' +
         '</div>' +
-        '<div id="pl-body" style="padding:16px 18px;">' +
-          '<div style="display:flex;align-items:center;justify-content:space-between;background:#F1F5F9;border-radius:12px;padding:12px 14px;">' +
-            '<div><div style="font-size:11px;color:#475569;font-weight:600;">Payable Amount</div><div style="font-size:24px;font-weight:800;color:#043927;font-variant-numeric:tabular-nums;">' + fmtInr(amt) + '</div></div>' +
-            '<div style="text-align:right;"><div style="font-size:10px;color:#64748B;">Expires in</div><div id="pl-timer" style="font-weight:800;font-size:14px;color:' + esc(CFG.color) + ';font-variant-numeric:tabular-nums;">05:00</div></div>' +
+
+        '<div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">' +
+          '<div style="width:44px;height:44px;border-radius:12px;background:#101322;border:1.5px solid rgba(217,178,95,.88);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;color:#F3DCA0;flex-shrink:0;">' + esc(initials) + '</div>' +
+          '<div style="flex:1;min-width:0;">' +
+            '<div style="font-weight:700;font-size:15px;letter-spacing:1.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(CFG.name.toUpperCase()) + '</div>' +
+            '<div style="font-size:10px;letter-spacing:1.2px;color:rgba(243,220,160,.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(title.toUpperCase()) + '</div>' +
+          '</div>' +
+        '</div>' +
+
+        '<div id="pl-body">' +
+          '<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:14px;">' +
+            '<div style="min-width:0;flex:1;">' +
+              '<div style="font-size:11px;color:#A5B4FC;margin-bottom:2px;">Paying to</div>' +
+              '<div style="font-size:13px;font-weight:700;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(CFG.name.toUpperCase()) + '</div>' +
+              '<button id="pl-copy-ord" type="button" style="background:none;border:0;padding:2px 0;color:#94A3B8;font-size:11px;font-family:ui-monospace,monospace;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">Order #' + esc(orderId) + ' <span style="color:#A5B4FC;">⧉</span></button>' +
+              '<div style="margin-top:2px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.05;white-space:nowrap;"><span style="font-size:34px;">' + parts.whole + '</span><span style="font-size:20px;opacity:.9;">' + parts.dec + '</span></div>' +
+            '</div>' +
+            '<div style="background:rgba(11,18,51,.72);border:1px solid rgba(34,211,238,.48);border-radius:14px;padding:9px 13px;text-align:center;flex-shrink:0;box-shadow:0 0 18px rgba(34,211,238,.12);">' +
+              '<div style="font-size:10px;color:rgba(255,255,255,.8);white-space:nowrap;">◷ Expires in</div>' +
+              '<div id="pl-timer" style="font-weight:800;font-size:17px;color:#22D3EE;font-family:ui-monospace,monospace;font-variant-numeric:tabular-nums;margin-top:2px;">05:00</div>' +
+            '</div>' +
           '</div>' + highNote +
-          '<div style="text-align:center;margin:14px 0 10px;">' +
-            (qrSvg ? '<div style="display:inline-block;padding:8px;border:1px solid #E2E8F0;border-radius:14px;background:#fff;">' + qrSvg + '</div>' : '') +
-            '<div style="font-size:11px;color:#475569;margin-top:6px;">Scan with any UPI app • <b>' + esc(CFG.upiId) + '</b></div>' +
+
+          '<div style="text-align:center;margin:14px 0 12px;">' +
+            (qrSvg ?
+              '<div style="display:inline-block;padding:4px;border-radius:26px;background:linear-gradient(135deg,#22D3EE,#3B82F6,#8B5CF6,#C026D3);box-shadow:0 0 32px rgba(34,211,238,.28),0 0 42px rgba(139,92,246,.28);">' +
+                '<div style="background:#fff;border-radius:22px;padding:14px 16px 12px;">' +
+                  '<div style="display:inline-block;line-height:0;">' + qrSvg + '</div>' +
+                  '<div style="font-size:12px;font-weight:500;color:#1E293B;margin-top:8px;">Scan with any UPI app</div>' +
+                '</div>' +
+              '</div>' : '') +
           '</div>' +
-          '<div style="font-size:11px;font-weight:700;color:#334155;margin-bottom:6px;">Pay with UPI App</div>' +
-          '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;">' +
-            '<a href="' + esc(upiUri.replace(/^upi:/, "tez:")) + '" style="text-align:center;text-decoration:none;background:#1A73E8;color:#fff;padding:11px 4px;border-radius:10px;font-weight:700;font-size:12px;">GPay</a>' +
-            '<a href="' + esc(upiUri.replace(/^upi:/, "phonepe:")) + '" style="text-align:center;text-decoration:none;background:#5F259F;color:#fff;padding:11px 4px;border-radius:10px;font-weight:700;font-size:12px;">PhonePe</a>' +
-            '<a href="' + esc(upiUri.replace(/^upi:/, "paytmmp:")) + '" style="text-align:center;text-decoration:none;background:#00BAF2;color:#fff;padding:11px 4px;border-radius:10px;font-weight:700;font-size:12px;">Paytm</a>' +
+
+          '<div style="display:flex;align-items:center;gap:10px;margin:12px 0 10px;">' +
+            '<div style="flex:1;height:1px;background:linear-gradient(90deg,transparent,rgba(34,211,238,.45));"></div>' +
+            '<div style="font-size:10px;font-weight:700;letter-spacing:1.6px;color:rgba(165,180,252,.85);">PAY USING UPI</div>' +
+            '<div style="flex:1;height:1px;background:linear-gradient(90deg,rgba(139,92,246,.45),transparent);"></div>' +
           '</div>' +
-          '<a href="' + esc(upiUri) + '" style="display:block;text-align:center;text-decoration:none;background:' + esc(CFG.color) + ';color:#fff;padding:13px;border-radius:12px;font-weight:800;font-size:14px;margin-bottom:8px;">Pay Now • ' + fmtInr(amt) + '</a>' +
-          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">' +
-            '<button id="pl-copy-upi" style="padding:10px;border:1px solid #CBD5E1;background:#fff;border-radius:10px;font-weight:700;font-size:12px;color:#0F172A;cursor:pointer;">Copy UPI ID</button>' +
-            '<button id="pl-copy-amt" style="padding:10px;border:1px solid #CBD5E1;background:#fff;border-radius:10px;font-weight:700;font-size:12px;color:#0F172A;cursor:pointer;">Copy Amount</button>' +
+
+          '<a href="' + esc(upiUri) + '" style="display:flex;align-items:center;gap:14px;text-decoration:none;color:#fff;background:rgba(12,20,56,.76);border:1px solid rgba(59,130,246,.62);border-radius:18px;padding:13px 16px;box-shadow:0 0 22px rgba(59,130,246,.16);margin-bottom:10px;">' +
+            '<div style="display:inline-flex;align-items:center;gap:2px;font-weight:900;font-style:italic;font-size:18px;letter-spacing:-0.5px;">UPI<span style="display:inline-block;width:4px;height:13px;background:#F97316;border-radius:1px;margin-left:2px;"></span><span style="display:inline-block;width:0;height:0;border-top:6px solid transparent;border-bottom:6px solid transparent;border-left:7px solid #22C55E;"></span></div>' +
+            '<div style="width:1px;height:30px;background:rgba(255,255,255,.18);"></div>' +
+            '<div style="flex:1;min-width:0;">' +
+              '<div style="font-weight:800;font-size:15px;">UPI</div>' +
+              '<div style="font-size:12px;color:rgba(165,180,252,.82);">Pay instantly via any UPI app</div>' +
+            '</div>' +
+            '<div style="font-size:22px;opacity:.9;">›</div>' +
+          '</a>' +
+
+          '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;">' +
+            '<a href="' + esc(upiUri.replace(/^upi:/, "tez:")) + '" style="display:flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;background:rgba(13,21,56,.75);border:1px solid rgba(66,133,244,.65);color:#fff;padding:11px 6px;border-radius:14px;font-weight:700;font-size:12px;"><span style="width:7px;height:7px;border-radius:99px;background:#4285F4;"></span>GPay</a>' +
+            '<a href="' + esc(upiUri.replace(/^upi:/, "phonepe:")) + '" style="display:flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;background:rgba(13,21,56,.75);border:1px solid rgba(139,92,246,.65);color:#fff;padding:11px 6px;border-radius:14px;font-weight:700;font-size:12px;"><span style="width:7px;height:7px;border-radius:99px;background:#8B5CF6;"></span>PhonePe</a>' +
+            '<a href="' + esc(upiUri.replace(/^upi:/, "paytmmp:")) + '" style="display:flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;background:rgba(13,21,56,.75);border:1px solid rgba(6,182,212,.65);color:#fff;padding:11px 6px;border-radius:14px;font-weight:700;font-size:12px;"><span style="width:7px;height:7px;border-radius:99px;background:#06B6D4;"></span>Paytm</a>' +
           '</div>' +
-          '<button id="pl-paid" style="width:100%;padding:12px;border:0;background:#043927;color:#FBBF24;border-radius:12px;font-weight:800;font-size:13px;cursor:pointer;">I Have Paid</button>' +
-          '<div style="font-size:10px;color:#64748B;text-align:center;margin-top:8px;">Money goes directly to ' + esc(CFG.upiId) + '. Seller verifies bank credit before delivery.</div>' +
+
+          '<a href="' + esc(upiUri) + '" style="display:flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;background:linear-gradient(90deg,#3B82F6 0%,#6366F1 38%,#8B5CF6 70%,#C026D3 100%);border:1px solid rgba(255,255,255,.45);box-shadow:0 8px 26px rgba(99,102,241,.42);color:#fff;padding:14px 16px;border-radius:16px;font-weight:800;font-size:15px;margin-bottom:10px;">' +
+            '<span style="width:24px;height:24px;border-radius:99px;background:rgba(255,255,255,.2);display:inline-flex;align-items:center;justify-content:center;font-size:12px;">🔒</span>' +
+            '<span>Pay ' + fmtInr(amt) + ' Securely</span>' +
+            '<span style="font-size:17px;">→</span>' +
+          '</a>' +
+
+          '<div style="display:flex;align-items:center;justify-content:space-evenly;font-size:10px;color:rgba(255,255,255,.76);margin-bottom:10px;">' +
+            '<span>🛡 256-bit Encrypted</span><span style="opacity:.25;">|</span><span>⚡ Direct UPI</span><span style="opacity:.25;">|</span><span>♡ Made for India</span>' +
+          '</div>' +
+
+          '<button id="pl-paid" type="button" style="width:100%;padding:12px;border:1px solid rgba(217,178,95,.55);background:rgba(30,41,82,.85);color:#F3DCA0;border-radius:14px;font-weight:800;font-size:13px;cursor:pointer;">I Have Paid</button>' +
+        '</div>' +
+
+        '<div style="text-align:center;margin-top:12px;">' +
+          '<div style="font-size:10px;color:#94A3B8;">Powered by</div>' +
+          '<div style="font-size:14px;font-weight:800;font-style:italic;color:#fff;margin-top:1px;">⚡ PayLite</div>' +
+          '<div style="font-size:9.5px;color:rgba(148,163,184,.78);margin-top:4px;padding:6px 10px;border-radius:10px;background:rgba(10,18,46,.55);border:1px solid rgba(255,255,255,.1);">Money goes directly to seller via UPI. Verify credit before delivery.</div>' +
         '</div>' +
       '</div>';
     document.body.appendChild(overlay);
     overlay.addEventListener("click", function (e) { if (e.target === overlay) close(); });
     document.getElementById("pl-close").onclick = close;
-    document.getElementById("pl-copy-upi").onclick = function () {
-      if (navigator.clipboard) navigator.clipboard.writeText(CFG.upiId);
-      this.textContent = "UPI Copied ✓";
-    };
-    document.getElementById("pl-copy-amt").onclick = function () {
-      if (navigator.clipboard) navigator.clipboard.writeText(amt.toFixed(2));
-      this.textContent = "Amount Copied ✓";
+    document.getElementById("pl-copy-ord").onclick = function () {
+      if (navigator.clipboard) navigator.clipboard.writeText(orderId);
+      this.innerHTML = 'Order #' + esc(orderId) + ' <span style="color:#34D399;">✓</span>';
     };
     document.getElementById("pl-paid").onclick = function () {
       document.getElementById("pl-body").innerHTML =
-        '<div style="text-align:center;padding:18px 8px;">' +
-          '<div style="width:56px;height:56px;border-radius:99px;background:#D1FAE5;color:#047857;font-size:28px;font-weight:900;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;">✓</div>' +
-          '<div style="font-size:18px;font-weight:800;color:#043927;">Payment Marked Pending</div>' +
-          '<div style="font-size:13px;color:#475569;margin:8px 0 14px;">Amount: <b>' + fmtInr(amt) + '</b><br/>Order: #' + esc(orderId) + '<br/>Please wait — ' + esc(CFG.name) + ' will verify credit in their bank app before delivering.</div>' +
-          '<button id="pl-done" style="width:100%;padding:12px;border:0;background:' + esc(CFG.color) + ';color:#fff;border-radius:12px;font-weight:800;cursor:pointer;">Done</button>' +
+        '<div style="text-align:center;padding:20px 10px;background:rgba(11,18,51,.72);border:1px solid rgba(34,211,238,.45);border-radius:20px;">' +
+          '<div style="width:58px;height:58px;border-radius:99px;background:linear-gradient(135deg,#34D399,#22D3EE);color:#040615;font-size:30px;font-weight:900;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;">✓</div>' +
+          '<div style="font-size:18px;font-weight:800;color:#fff;">Payment Marked Pending</div>' +
+          '<div style="font-size:13px;color:#A5B4FC;margin:8px 0 16px;line-height:1.5;">Amount: <b style="color:#fff;">' + fmtInr(amt) + '</b><br/>Order: #' + esc(orderId) + '<br/>Please wait — ' + esc(CFG.name) + ' will verify credit in their bank app before delivering.</div>' +
+          '<button id="pl-done" type="button" style="width:100%;padding:13px;border:0;background:linear-gradient(90deg,#3B82F6,#8B5CF6,#C026D3);color:#fff;border-radius:14px;font-weight:800;cursor:pointer;">Done</button>' +
         '</div>';
       document.getElementById("pl-done").onclick = close;
       if (typeof opts.onPaid === "function") opts.onPaid({ amount: amt, orderId: orderId, title: title });
@@ -875,7 +928,7 @@ try {
   // Auto-intercept any Buy/Pay ₹... button or data-paylite-amount element on the page
   document.addEventListener("click", function (e) {
     var btn = e.target && e.target.closest ? e.target.closest("button, a, [data-paylite-amount], .paylite-btn") : null;
-    if (!btn || btn.closest("#paylite-rzp-overlay") || btn.hasAttribute("data-paylite-ignore")) return;
+    if (!btn || btn.closest("#paylite-cosmic-overlay") || btn.hasAttribute("data-paylite-ignore")) return;
     var attrAmt = btn.getAttribute("data-paylite-amount") || btn.getAttribute("data-price") || btn.getAttribute("data-amount");
     var attrPaise = btn.getAttribute("data-amount-paise");
     var amt = attrPaise ? parseAmt(Number(attrPaise) / 100) : parseAmt(attrAmt);
