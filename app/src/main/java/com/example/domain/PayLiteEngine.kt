@@ -525,6 +525,58 @@ object PayLiteEngine {
 </button>"""
     }
 
+    fun buildAndroidAppSnippet(
+        upiUri: String,
+        businessName: String,
+        apiKeyHint: String,
+    ): String {
+        val safeName = businessName.ifBlank { "My App" }.replace("\"", "'")
+        return """// Android (Kotlin) — Direct UPI Payment for $safeName
+// API Key (keep on backend server only): $apiKeyHint
+val upiUri = android.net.Uri.parse("$upiUri")
+val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, upiUri)
+val chooser = android.content.Intent.createChooser(intent, "Pay with UPI")
+try {
+    context.startActivity(chooser)
+} catch (e: android.content.ActivityNotFoundException) {
+    // Fallback: show Copy UPI ID & QR code
+}
+// IMPORTANT: Never mark PAID on client button tap alone.
+// Verify bank credit / signed webhook on your server."""
+    }
+
+    fun buildWebsiteApiCurlSnippet(
+        amountPaise: Long,
+        orderId: String,
+        webhookUrl: String,
+        apiKeyHint: String,
+    ): String {
+        val hook = webhookUrl.ifBlank { "https://your-site.com/api/paylite-webhook" }
+        return """# Run on your BACKEND server only (never expose secret key in browser)
+curl -X POST https://YOUR-PAYLITE-SERVER/api/v1/orders \
+  -H "Authorization: Bearer $apiKeyHint" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "orderId": "$orderId",
+    "amountPaise": $amountPaise,
+    "webhookUrl": "$hook"
+  }'"""
+    }
+
+    fun buildWebhookVerifySnippet(webhookSecretHint: String): String {
+        return """// Node.js — Verify X-PayLite-Signature (HMAC-SHA256)
+import crypto from "crypto";
+const raw = "${'$'}{timestamp}.${'$'}{rawBody}";
+const expected = crypto
+  .createHmac("sha256", process.env.PAYLITE_WEBHOOK_SECRET) // $webhookSecretHint
+  .update(raw)
+  .digest("hex");
+const valid = crypto.timingSafeEqual(
+  Buffer.from(expected),
+  Buffer.from(signatureHeader)
+);"""
+    }
+
     fun buildReceiptText(
         session: PaymentSession,
         appName: String,

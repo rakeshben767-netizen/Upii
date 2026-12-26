@@ -9,13 +9,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Code
@@ -42,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -63,8 +67,11 @@ import com.example.data.TRIAL_MAX_LINKS
 import com.example.data.UserProfile
 import com.example.domain.LocalizedCopy
 import com.example.domain.PayLiteEngine
+import com.example.ui.components.ChannelIntegrationDialog
 import com.example.ui.components.EmptyStateView
 import com.example.ui.components.InfoBanner
+import com.example.ui.components.LinkChannel
+import com.example.ui.components.LinkChannelSelector
 import com.example.ui.components.QrCodeCard
 import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.ErrorContainer
@@ -92,7 +99,20 @@ fun LinksScreen(
     val context = LocalContext.current
     var showCreateDialog by remember { mutableStateOf(false) }
     var previewLink by remember { mutableStateOf<PaymentLink?>(null) }
-    var embedLink by remember { mutableStateOf<PaymentLink?>(null) }
+    var kitLink by remember { mutableStateOf<Pair<PaymentLink, LinkChannel>?>(null) }
+    var pendingKitChannel by remember { mutableStateOf<LinkChannel?>(null) }
+    var lastSeenTopLinkId by remember { mutableStateOf(links.firstOrNull()?.id) }
+
+    // Auto-open the chosen channel's Setup & Integration Kit right after link creation
+    val topLink = links.firstOrNull()
+    LaunchedEffect(topLink?.id, pendingKitChannel) {
+        val channel = pendingKitChannel
+        if (channel != null && topLink != null && topLink.id != lastSeenTopLinkId) {
+            kitLink = topLink to channel
+            pendingKitChannel = null
+            lastSeenTopLinkId = topLink.id
+        }
+    }
 
     val canCreate = profile?.canCreateLinks(nowEpochMs) ?: true
     val trialUsed = profile?.trialLinksUsed ?: 0L
@@ -103,7 +123,9 @@ fun LinksScreen(
             defaultUpi = profile?.upiId.orEmpty(),
             defaultPayee = profile?.payeeName.orEmpty().ifBlank { profile?.displayName.orEmpty() },
             onDismiss = { showCreateDialog = false },
-            onCreate = { upi, payee, amt, note, exp ->
+            onCreate = { upi, payee, amt, note, exp, channel ->
+                lastSeenTopLinkId = links.firstOrNull()?.id
+                pendingKitChannel = channel
                 onCreateLink(upi, payee, amt, note, exp) { showCreateDialog = false }
             }
         )
@@ -121,38 +143,13 @@ fun LinksScreen(
         )
     }
 
-    embedLink?.let { link ->
-        val snippet = remember(link.id) { PayLiteEngine.buildEmbedIframeSnippet(link.id) }
-        AlertDialog(
-            onDismissRequest = { embedLink = null },
-            title = { Text("Embed Widget Snippet") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "Paste this iframe on any webpage (/embed/${link.id}). Framing is allowed only for /embed routes.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = MaterialTheme.shapes.small
-                    ) {
-                        Text(
-                            snippet,
-                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMono),
-                            modifier = Modifier.padding(10.dp)
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    ShareHelper.copyText(context, "Embed Snippet", snippet)
-                    onToast("Iframe snippet copied")
-                    embedLink = null
-                }) { Text("Copy Snippet") }
-            },
-            dismissButton = { TextButton(onClick = { embedLink = null }) { Text("Close") } }
+    kitLink?.let { (link, channel) ->
+        ChannelIntegrationDialog(
+            link = link,
+            profile = profile,
+            initialChannel = channel,
+            onDismiss = { kitLink = null },
+            onToast = onToast
         )
     }
 
@@ -236,7 +233,7 @@ fun LinksScreen(
                         nowEpochMs = nowEpochMs,
                         copy = copy,
                         onPreview = { previewLink = link },
-                        onShowEmbed = { embedLink = link },
+                        onShowEmbed = { kitLink = link to LinkChannel.ONLINE_WEBSITE },
                         onUpdateStatus = { onUpdateStatus(link.id, it) },
                         onReviewClaim = { approve -> onReviewBuyerClaim(link.id, approve) },
                         onToast = onToast
@@ -356,7 +353,7 @@ private fun PaymentLinkCard(
                         Icon(Icons.Outlined.Share, contentDescription = "Share via WhatsApp")
                     }
                     IconButton(onClick = onShowEmbed) {
-                        Icon(Icons.Outlined.Code, contentDescription = "Copy embed iframe snippet")
+                        Icon(Icons.Outlined.Code, contentDescription = "Open Offline Store / App / Website setup kit")
                     }
                 }
                 OutlinedButton(onClick = onPreview, modifier = Modifier.height(48.dp)) {
@@ -374,8 +371,9 @@ private fun CreateLinkDialog(
     defaultUpi: String,
     defaultPayee: String,
     onDismiss: () -> Unit,
-    onCreate: (String, String, String, String, Int) -> Unit,
+    onCreate: (String, String, String, String, Int, LinkChannel) -> Unit,
 ) {
+    var selectedChannel by remember { mutableStateOf(LinkChannel.OFFLINE_STORE) }
     var upi by remember { mutableStateOf(defaultUpi) }
     var payee by remember { mutableStateOf(defaultPayee) }
     var amount by remember { mutableStateOf("299") }
@@ -389,7 +387,16 @@ private fun CreateLinkDialog(
         onDismissRequest = onDismiss,
         title = { Text("Create Payment Link") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 440.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                LinkChannelSelector(
+                    selected = selectedChannel,
+                    onSelect = { selectedChannel = it }
+                )
                 OutlinedTextField(
                     value = upi,
                     onValueChange = { upi = it.trim() },
@@ -433,7 +440,7 @@ private fun CreateLinkDialog(
                     }
                 }
                 Text(
-                    "UPI ID and amount cannot be edited after creation.",
+                    "After creating, the ${selectedChannel.label} setup kit & copyable code will open automatically.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -441,11 +448,11 @@ private fun CreateLinkDialog(
         },
         confirmButton = {
             Button(
-                onClick = { onCreate(upi, payee, amount, note, expiryDays) },
+                onClick = { onCreate(upi, payee, amount, note, expiryDays, selectedChannel) },
                 enabled = validUpi && payee.isNotBlank() && validAmount,
                 modifier = Modifier.testTag("confirm_create_link_btn")
             ) {
-                Text("Create")
+                Text("Create & Get Kit")
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
