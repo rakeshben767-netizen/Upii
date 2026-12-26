@@ -15,10 +15,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 const val OWNER_EMAIL = "rakeshben35@gmail.com"
-const val YEARLY_PLAN_PAISE = 59900L // ₹599.00
+const val YEARLY_PLAN_PAISE = 49900L // ₹499.00
 const val YEARLY_PLAN_DAYS = 365
 const val TRIAL_DURATION_DAYS = 7
-const val TRIAL_MAX_LINKS = 10
+const val TRIAL_MAX_LINKS = 5
 const val ACTIVE_SLOT_DURATION_MS = 5 * 60 * 1000L // 5 minutes
 
 enum class SessionState(val label: String) {
@@ -163,8 +163,12 @@ data class UserProfile(
     val parsedPlanStatus: PlanStatus get() = PlanStatus.fromRaw(planStatus)
     val isOwner: Boolean get() = role == "owner" || email.equals(OWNER_EMAIL, ignoreCase = true)
     val parsedBank: BankConfig get() = BankConfig.fromCode(selectedBankCode)
+    val isGmailConnected: Boolean get() = gmailConnectionState != "DISCONNECTED" && gmailConnectedEmail.isNotBlank()
+    val hasValidUpi: Boolean get() = Regex("^[a-zA-Z0-9._\\-]{2,256}@[a-zA-Z]{2,64}$").matches(upiId.trim())
+    val hasBusinessName: Boolean get() = businessName.isNotBlank() || payeeName.isNotBlank()
+    val isSetupComplete: Boolean get() = hasValidUpi && hasBusinessName && isGmailConnected
     val effectiveBusinessName: String
-        get() = businessName.ifBlank { payeeName.ifBlank { displayName.ifBlank { "My Store" } } }
+        get() = businessName.ifBlank { payeeName.ifBlank { displayName.ifBlank { "My Business" } } }
 
     fun canCreateLinks(nowMs: Long): Boolean {
         if (isOwner) return true

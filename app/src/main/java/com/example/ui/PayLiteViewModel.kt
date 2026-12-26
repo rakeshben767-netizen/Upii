@@ -41,11 +41,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 enum class AppTab(val route: String) {
-    STORE("store"),
-    CHECKOUT("checkout"),
+    HOME("home"),
     LINKS("links"),
-    ADMIN("admin"),
-    ACCOUNT("account"),
+    MORE("more"),
 }
 
 class PayLiteViewModel(
@@ -58,7 +56,7 @@ class PayLiteViewModel(
 
     val isAdmin: Boolean = isOwnerVerified || userEmail.equals(OWNER_EMAIL, ignoreCase = true)
 
-    private val _selectedTab = MutableStateFlow(AppTab.STORE)
+    private val _selectedTab = MutableStateFlow(AppTab.HOME)
     val selectedTab: StateFlow<AppTab> = _selectedTab.asStateFlow()
 
     private val _activeSessionId = MutableStateFlow<String?>(null)
@@ -164,7 +162,8 @@ class PayLiteViewModel(
 
     fun openSession(sessionId: String) {
         _activeSessionId.value = sessionId
-        _selectedTab.value = AppTab.CHECKOUT
+        _checkoutSheetSessionId.value = sessionId
+        _lastAutoPayOutcome.value = null
     }
 
     fun setLanguage(code: String) {
@@ -323,15 +322,67 @@ class PayLiteViewModel(
                 if (openAsSheet) {
                     _checkoutSheetSessionId.value = session.id
                 } else {
-                    _selectedTab.value = AppTab.CHECKOUT
+                    _checkoutSheetSessionId.value = session.id
                 }
                 if (session.parsedState == SessionState.QUEUED) {
-                    emitToast("Another checkout is active — added to FIFO queue!")
+                    emitToast("Another checkout is active — added to queue!")
                 } else {
                     emitToast("Exact amount ${PayLiteEngine.formatInr(session.amountPaise, true)} reserved for 5 min")
                 }
             }.onFailure {
                 emitToast(it.localizedMessage ?: "Failed to create checkout session")
+            }
+            _isBusy.value = false
+        }
+    }
+
+    /**
+     * Quick exact-amount checkout from Home: never adds paise and enforces one active payment
+     * per (UPI ID, exact amount) pair.
+     */
+    fun createExactQuickCheckout(
+        amountRupees: String,
+        note: String,
+        openSheet: Boolean = true,
+        onCreated: (PaymentSession) -> Unit = {},
+    ) {
+        if (_isBusy.value) return
+        val profile = currentProfile()
+        if (!profile.hasValidUpi || !profile.hasBusinessName) {
+            emitToast("Complete your business name & UPI ID setup first")
+            _showSetupWizard.value = true
+            return
+        }
+        val paise = PayLiteEngine.parseRupeesToPaise(amountRupees)
+        if (paise == null) {
+            emitToast("Enter a valid INR amount (₹1 – ₹10,00,000)")
+            return
+        }
+        val merchantUpi = profile.upiId.trim()
+        val merchantName = profile.effectiveBusinessName
+        val nowMs = System.currentTimeMillis()
+        if (PayLiteEngine.hasActiveExactAmountConflict(merchantUpi, paise, currentSessions(), nowMs)) {
+            emitToast("Please wait — an active payment for exact ${PayLiteEngine.formatInr(paise)} is already open.")
+            return
+        }
+
+        viewModelScope.launch {
+            _isBusy.value = true
+            repository.createExactQuickSession(
+                productTitle = note.trim().ifBlank { "Bill Payment" },
+                amountPaise = paise,
+                merchantUpiId = merchantUpi,
+                payeeName = merchantName,
+            ).onSuccess { session ->
+                _activeSessionId.value = session.id
+                _lastAutoPayOutcome.value = null
+                if (openSheet) {
+                    _checkoutSheetSessionId.value = session.id
+                }
+                emitToast("Exact ${PayLiteEngine.formatInr(session.amountPaise)} checkout ready for 5 min")
+                onCreated(session)
+            }.onFailure {
+                emitToast(it.localizedMessage ?: "Could not start checkout")
             }
             _isBusy.value = false
         }
@@ -671,7 +722,7 @@ class PayLiteViewModel(
         viewModelScope.launch {
             _isBusy.value = true
             repository.submitSubscriptionUtr(utr)
-                .onSuccess { emitToast("₹599 payment sent for owner approval") }
+                .onSuccess { emitToast("₹499 payment sent for verification") }
                 .onFailure { emitToast(it.localizedMessage ?: "Could not submit subscription UTR") }
             _isBusy.value = false
         }

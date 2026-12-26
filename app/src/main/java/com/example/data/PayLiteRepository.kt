@@ -394,6 +394,95 @@ class PayLiteRepository(
     }
 
     /**
+     * Creates an exact-amount UPI checkout session (zero paise offset added).
+     * Enforces one active payment per (merchantUpiId, exactAmountPaise); otherwise returns an error
+     * asking the payer to wait until the existing session completes or expires.
+     */
+    suspend fun createExactQuickSession(
+        productTitle: String,
+        amountPaise: Long,
+        merchantUpiId: String,
+        payeeName: String,
+    ): Result<PaymentSession> {
+        val uid = requireUserId()
+        val path = "sessions"
+        return try {
+            require(amountPaise in 100L..100_000_000L) { "Amount must be between ₹1 and ₹10,00,000" }
+            require(PayLiteEngine.isValidUpiId(merchantUpiId)) { "Complete UPI ID setup before creating a payment" }
+
+            val nowMs = System.currentTimeMillis()
+            val normalizedUpi = merchantUpiId.trim()
+            val existingSessions = db.collection("sessions")
+                .whereEqualTo("userId", uid)
+                .get()
+                .await()
+                .toObjects(PaymentSession::class.java, est)
+
+            val conflict = existingSessions.firstOrNull { s ->
+                s.merchantUpiId.equals(normalizedUpi, ignoreCase = true) &&
+                    s.amountPaise == amountPaise &&
+                    s.parsedMode == PaymentMode.UPI &&
+                    s.parsedState in setOf(SessionState.CREATED, SessionState.ACTIVE, SessionState.PROCESSING, SessionState.UNDER_REVIEW) &&
+                    s.expiresAtEpochMs > nowMs
+            }
+            if (conflict != null) {
+                throw IllegalStateException("Please wait — an active payment for exact ${PayLiteEngine.formatInr(amountPaise)} is already open for this UPI ID.")
+            }
+
+            val sessionId = PayLiteEngine.generateSecureId("pay", 10)
+            val orderId = "PL-${PayLiteEngine.generateSecureId("o", 3).removePrefix("o_").uppercase()}"
+            val expiresMs = nowMs + ACTIVE_SLOT_DURATION_MS
+            val sessionRef = db.collection("sessions").document(sessionId)
+
+            val payload = mapOf(
+                "userId" to uid,
+                "orderId" to orderId,
+                "productTitle" to productTitle.trim().ifBlank { "UPI Payment" }.take(140),
+                "baseAmountPaise" to amountPaise,
+                "uniquePaiseOffset" to 0L,
+                "amountPaise" to amountPaise,
+                "merchantUpiId" to normalizedUpi,
+                "payeeName" to payeeName.trim().ifBlank { "PayLite Merchant" }.take(120),
+                "mode" to PaymentMode.UPI.name,
+                "state" to SessionState.ACTIVE.name,
+                "queuePosition" to 0L,
+                "bankAlertMatched" to false,
+                "autoDetected" to false,
+                "expiresAtEpochMs" to expiresMs,
+                "createdAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp(),
+            )
+            sessionRef.set(payload).await()
+            recordFunnelEvent(FunnelEventType.PAGE_OPENED, PaymentMode.UPI.name)
+
+            Result.success(
+                PaymentSession(
+                    id = sessionId,
+                    userId = uid,
+                    orderId = orderId,
+                    productTitle = productTitle.trim().ifBlank { "UPI Payment" },
+                    baseAmountPaise = amountPaise,
+                    uniquePaiseOffset = 0L,
+                    amountPaise = amountPaise,
+                    merchantUpiId = normalizedUpi,
+                    payeeName = payeeName.trim().ifBlank { "PayLite Merchant" },
+                    mode = PaymentMode.UPI.name,
+                    state = SessionState.ACTIVE.name,
+                    queuePosition = 0L,
+                    bankAlertMatched = false,
+                    autoDetected = false,
+                    expiresAtEpochMs = expiresMs,
+                )
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, path)
+            Result.failure(e)
+        }
+    }
+
+    /**
      * Tries to promote a QUEUED session to ACTIVE if the active lock has freed or expired.
      */
     suspend fun tryPromoteQueuedSession(session: PaymentSession): Result<Boolean> {
@@ -718,7 +807,7 @@ class PayLiteRepository(
             require(amountPaise in 100L..100_000_000L) { "Amount must be between ₹1 and ₹10,00,000" }
             val now = System.currentTimeMillis()
             if (!profile.canCreateLinks(now)) {
-                throw IllegalStateException("Trial limit reached (7 days / 10 links). Activate the ₹599/year plan to create more links.")
+                throw IllegalStateException("Free limit reached ($TRIAL_MAX_LINKS links / $TRIAL_DURATION_DAYS days). Activate ₹499/year in More to continue.")
             }
 
             val linkId = PayLiteEngine.generateSecureId("lnk", 10)
@@ -899,7 +988,7 @@ class PayLiteRepository(
         }
     }
 
-    // --- Subscriptions (₹599/year) ---
+    // --- Subscriptions (₹499/year) ---
 
     fun observeSubscriptions(userId: String, asAdmin: Boolean): Flow<List<SubscriptionOrder>> = flow {
         val path = "subscriptions"
@@ -999,7 +1088,7 @@ class PayLiteRepository(
             appendAuditLog(
                 if (approve) "SUB_APPROVED" else "SUB_REJECTED",
                 order.id,
-                "₹599 plan for ${order.userEmail} (UTR ${order.utr})"
+                "₹499 plan for ${order.userEmail} (UTR ${order.utr})"
             )
             Result.success(Unit)
         } catch (e: CancellationException) {

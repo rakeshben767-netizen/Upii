@@ -275,4 +275,33 @@ class PayLiteEngineTest {
         assertTrue(ambOutcome is AutoPayOutcome.UnderReview)
         assertTrue((ambOutcome as AutoPayOutcome.UnderReview).reason.contains("Ambiguous", ignoreCase = true))
     }
+
+    @Test
+    fun `enforces one active payment per upi id and exact amount and forbids test senders`() {
+        val now = System.currentTimeMillis()
+        val active = PaymentSession(
+            id = "a1",
+            orderId = "PL-001",
+            merchantUpiId = "shop@okaxis",
+            amountPaise = 26700L,
+            mode = PaymentMode.UPI.name,
+            state = SessionState.ACTIVE.name,
+            expiresAtEpochMs = now + 240_000L
+        )
+        assertTrue(PayLiteEngine.hasActiveExactAmountConflict("shop@okaxis", 26700L, listOf(active), now))
+        assertFalse(PayLiteEngine.hasActiveExactAmountConflict("shop@okaxis", 26800L, listOf(active), now))
+        assertFalse(PayLiteEngine.hasActiveExactAmountConflict("other@okaxis", 26700L, listOf(active), now))
+        assertFalse(PayLiteEngine.hasActiveExactAmountConflict("shop@okaxis", 26700L, listOf(active), now + 300_000L))
+
+        val paidSession = active.copy(state = SessionState.PAID.name)
+        assertFalse(PayLiteEngine.hasActiveExactAmountConflict("shop@okaxis", 26700L, listOf(paidSession), now))
+
+        // Production BankConfig must never include test/example/fake sender domains
+        BankConfig.entries.forEach { bank ->
+            bank.senderAddresses.forEach { addr ->
+                val lower = addr.lowercase()
+                assertFalse("Test sender leaked in ${bank.code}: $addr", lower.contains("test") || lower.contains("fake") || lower.contains("example"))
+            }
+        }
+    }
 }

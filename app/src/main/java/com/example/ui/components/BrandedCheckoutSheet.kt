@@ -25,8 +25,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Science
-import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
@@ -90,10 +91,8 @@ fun BrandedCheckoutSheet(
     autoPayOutcome: AutoPayOutcome?,
     onDismiss: () -> Unit,
     onSubmitUtr: (String) -> Unit,
-    onSimulateEmail: (sender: String, authHeader: String, body: String, tsMs: Long) -> Unit,
     onApprove: () -> Unit,
     onReject: () -> Unit,
-    onOpenFullCheckout: () -> Unit,
     onToast: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -122,7 +121,6 @@ fun BrandedCheckoutSheet(
     }
     val remainingMs = (session.expiresAtEpochMs - nowEpochMs).coerceAtLeast(0L)
     var utrInput by remember(session.id) { mutableStateOf(session.utr) }
-    var showEmailTester by remember { mutableStateOf(false) }
 
     val isSuccess = session.parsedState in setOf(SessionState.PAID, SessionState.RECONCILED) || autoPayOutcome is AutoPayOutcome.AutoPaid
     val successScale by animateFloatAsState(
@@ -202,13 +200,13 @@ fun BrandedCheckoutSheet(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        "Pay EXACT amount for auto-verification",
+                        if (session.uniquePaiseOffset > 0L) "Pay exact amount for bank matching" else "Pay exact amount directly via UPI",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        PayLiteEngine.formatInr(session.amountPaise, includeDecimals = true),
+                        PayLiteEngine.formatInr(session.amountPaise, includeDecimals = session.uniquePaiseOffset > 0L),
                         style = MaterialTheme.typography.headlineLarge.copy(
                             fontFamily = JetBrainsMono,
                             fontWeight = FontWeight.Bold
@@ -296,12 +294,28 @@ fun BrandedCheckoutSheet(
                                     textAlign = TextAlign.Center
                                 )
                             }
-                            Button(
-                                onClick = onDismiss,
-                                colors = ButtonDefaults.buttonColors(containerColor = brandColor),
-                                modifier = Modifier.fillMaxWidth().height(48.dp)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text("Done")
+                                OutlinedButton(
+                                    onClick = {
+                                        val receipt = PayLiteEngine.buildReceiptText(session, businessName)
+                                        ShareHelper.openWhatsAppShare(context, receipt)
+                                    },
+                                    modifier = Modifier.weight(1f).height(48.dp).testTag("checkout_share_receipt_btn")
+                                ) {
+                                    Icon(Icons.Outlined.ReceiptLong, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Receipt", maxLines = 1)
+                                }
+                                Button(
+                                    onClick = onDismiss,
+                                    colors = ButtonDefaults.buttonColors(containerColor = brandColor),
+                                    modifier = Modifier.weight(1f).height(48.dp)
+                                ) {
+                                    Text("Done", maxLines = 1)
+                                }
                             }
                         }
                     }
@@ -371,16 +385,64 @@ fun BrandedCheckoutSheet(
                             )
                         }
 
-                        // Under Review status + Approve/Reject for owner
+                        // Any UPI app chooser & Copy UPI ID fallback
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    if (!ShareHelper.launchUpiApp(context, upiUri)) {
+                                        onToast("No UPI app found — copy UPI ID or scan QR")
+                                    }
+                                },
+                                modifier = Modifier.weight(1f).height(48.dp).testTag("btn_pay_any_upi")
+                            ) {
+                                Icon(Icons.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Any UPI app", maxLines = 1)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    ShareHelper.copyText(context, "UPI ID", session.merchantUpiId)
+                                    onToast("Copied ${session.merchantUpiId}")
+                                },
+                                modifier = Modifier.weight(1f).height(48.dp).testTag("btn_copy_upi_id")
+                            ) {
+                                Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Copy UPI ID", maxLines = 1)
+                            }
+                        }
+
+                        // Sticky-style Pay Now CTA
+                        Button(
+                            onClick = {
+                                if (!ShareHelper.launchUpiApp(context, upiUri)) {
+                                    ShareHelper.copyText(context, "UPI ID", session.merchantUpiId)
+                                    onToast("UPI ID copied — open your UPI app or scan QR")
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = brandColor),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth().height(54.dp).testTag("btn_sticky_pay_now")
+                        ) {
+                            Text(
+                                "Pay Now • ${PayLiteEngine.formatInr(session.amountPaise, session.uniquePaiseOffset > 0L)}",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                            )
+                        }
+
+                        // Waiting for payment / Under Review status + Approve/Reject
                         if (session.parsedState == SessionState.UNDER_REVIEW || autoPayOutcome is AutoPayOutcome.UnderReview) {
-                            val reason = (autoPayOutcome as? AutoPayOutcome.UnderReview)?.reason ?: session.bankAlertNote.ifBlank { "Awaiting bank verification" }
+                            val reason = (autoPayOutcome as? AutoPayOutcome.UnderReview)?.reason ?: session.bankAlertNote.ifBlank { "Awaiting bank alert confirmation" }
                             Surface(
                                 color = AmberContainer,
                                 shape = MaterialTheme.shapes.medium,
                                 modifier = Modifier.fillMaxWidth().testTag("checkout_under_review_banner")
                             ) {
                                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text("Under Review — Manual Verification", style = MaterialTheme.typography.titleSmall, color = OnAmberContainer, fontWeight = FontWeight.Bold)
+                                    Text("Confirmation Pending — Check Bank", style = MaterialTheme.typography.titleSmall, color = OnAmberContainer, fontWeight = FontWeight.Bold)
                                     Text(reason, style = MaterialTheme.typography.bodySmall, color = OnAmberContainer)
                                     if (isAdmin) {
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -398,9 +460,30 @@ fun BrandedCheckoutSheet(
                                     }
                                 }
                             }
+                        } else {
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                shape = MaterialTheme.shapes.medium,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(Icons.Outlined.AccessTime, contentDescription = null, tint = brandColor, modifier = Modifier.size(18.dp))
+                                    Text(
+                                        "Waiting for payment • Window expires in ${PayLiteEngine.formatCountdown(remainingMs)}. Auto-confirmed only by DKIM-verified ${bank.displayName} alert.",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
                         }
 
-                        // Manual "I have paid" + optional 12-digit UTR
+                        HorizontalDivider()
+
+                        // Manual claim fallback (never auto-marks PAID)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -409,119 +492,25 @@ fun BrandedCheckoutSheet(
                             OutlinedTextField(
                                 value = utrInput,
                                 onValueChange = { if (it.length <= 12) utrInput = it.filter(Char::isDigit) },
-                                label = { Text("12-digit UTR (optional)") },
+                                label = { Text("Optional 12-digit ref") },
                                 singleLine = true,
                                 modifier = Modifier.weight(1f).testTag("sheet_utr_input")
                             )
                             Button(
                                 onClick = { onSubmitUtr(utrInput) },
-                                colors = ButtonDefaults.buttonColors(containerColor = brandColor),
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
                                 modifier = Modifier.height(54.dp).testTag("sheet_paid_btn")
                             ) {
                                 Text("I paid")
                             }
                         }
-
-                        // Collapsible Auto-PAID Email Test Simulator
-                        HorizontalDivider()
-                        OutlinedButton(
-                            onClick = { showEmailTester = !showEmailTester },
-                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("toggle_email_tester_btn")
-                        ) {
-                            Icon(Icons.Outlined.Science, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(if (showEmailTester) "Hide Bank Email Verifier Test" else "Test Auto-PAID Bank Email Rules")
-                        }
-
-                        if (showEmailTester) {
-                            val exactAmtStr = PayLiteEngine.formatAmountPlain(session.amountPaise)
-                            val wrongAmtStr = PayLiteEngine.formatAmountPlain(session.effectiveBaseAmountPaise)
-                            val goodSender = bank.senderAddresses.first()
-                            val goodAuth = "Authentication-Results: spf=pass dkim=pass header.d=${bank.dkimDomain}"
-                            val sampleUtr = remember(session.id) { "4123${(10000000..99999999).random()}" }
-
-                            Card(
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-                                shape = MaterialTheme.shapes.medium
-                            ) {
-                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(
-                                        "Simulate incoming ${bank.displayName} alert email (runs strict DKIM + unique paise + UTR + window checks):",
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
-                                    Button(
-                                        onClick = {
-                                            onSimulateEmail(
-                                                goodSender,
-                                                goodAuth,
-                                                "Rs.$exactAmtStr credited via UPI. Ref No: $sampleUtr.",
-                                                System.currentTimeMillis()
-                                            )
-                                        },
-                                        colors = ButtonDefaults.buttonColors(containerColor = brandColor),
-                                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("sim_valid_email_btn")
-                                    ) { Text("Valid Bank Email (Exact ₹$exactAmtStr + DKIM)") }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                                        OutlinedButton(
-                                            onClick = {
-                                                onSimulateEmail(
-                                                    "alerts@fake-bank.evil",
-                                                    "Authentication-Results: spf=fail dkim=pass header.d=fake-bank.evil",
-                                                    "Rs.$exactAmtStr credited via UPI. Ref No: $sampleUtr.",
-                                                    System.currentTimeMillis()
-                                                )
-                                            },
-                                            modifier = Modifier.weight(1f).height(48.dp)
-                                        ) { Text("Fake Email", maxLines = 1) }
-                                        OutlinedButton(
-                                            onClick = {
-                                                onSimulateEmail(
-                                                    goodSender,
-                                                    goodAuth,
-                                                    "Rs.$wrongAmtStr credited via UPI. Ref No: $sampleUtr.",
-                                                    System.currentTimeMillis()
-                                                )
-                                            },
-                                            modifier = Modifier.weight(1f).height(48.dp)
-                                        ) { Text("Wrong ₹", maxLines = 1) }
-                                    }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                                        OutlinedButton(
-                                            onClick = {
-                                                onSimulateEmail(
-                                                    goodSender,
-                                                    goodAuth,
-                                                    "Rs.$exactAmtStr credited via UPI. Ref No: $sampleUtr.",
-                                                    System.currentTimeMillis() + 60 * 60 * 1000L
-                                                )
-                                            },
-                                            modifier = Modifier.weight(1f).height(48.dp)
-                                        ) { Text("Late Alert", maxLines = 1) }
-                                        OutlinedButton(
-                                            onClick = {
-                                                val reused = session.utr.ifBlank { sampleUtr }
-                                                onSimulateEmail(
-                                                    goodSender,
-                                                    goodAuth,
-                                                    "Rs.$exactAmtStr credited via UPI. Ref No: $reused.",
-                                                    System.currentTimeMillis()
-                                                )
-                                            },
-                                            modifier = Modifier.weight(1f).height(48.dp)
-                                        ) { Text("Dup UTR", maxLines = 1) }
-                                    }
-                                }
-                            }
-                        }
-
-                        TextButton(
-                            onClick = onOpenFullCheckout,
-                            modifier = Modifier.align(Alignment.CenterHorizontally)
-                        ) {
-                            Icon(Icons.Outlined.Security, contentDescription = null, modifier = Modifier.size(14.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Open full checkout / COD / support")
-                        }
+                        Text(
+                            "A button tap never marks PAID. Money goes directly to ${session.merchantUpiId}; PayLite never holds funds.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             }

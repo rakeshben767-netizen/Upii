@@ -156,24 +156,24 @@ fun AuthScreen(
                     )
                     Column(modifier = Modifier.padding(20.dp)) {
                         Text(
-                            text = "Direct UPI & COD Checkout",
+                            text = "Direct UPI Checkout",
                             style = MaterialTheme.typography.headlineSmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = "Collect payments straight to your own UPI ID with 0% commission, live FIFO checkout queue, UTR verification, and instant payment links.",
+                            text = "Collect payments straight to your own UPI ID with 0% commission, instant links & QR, and DKIM-verified bank alerts.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
                         Spacer(Modifier.height(16.dp))
 
-                        FeatureBullet(Icons.Outlined.QrCode2, "Direct-to-UPI QR & deep links (no wallets or holding funds)")
+                        FeatureBullet(Icons.Outlined.QrCode2, "Direct-to-UPI links, QR & gateway checkout (never holds funds)")
                         Spacer(Modifier.height(10.dp))
-                        FeatureBullet(Icons.Outlined.Lock, "Single-slot FIFO queue & unique 12-digit UTR checks")
+                        FeatureBullet(Icons.Outlined.Lock, "Exact amount matching & one active payment per UPI ID + amount")
                         Spacer(Modifier.height(10.dp))
-                        FeatureBullet(Icons.Outlined.VerifiedUser, "Owner bank verification before any order is marked PAID")
+                        FeatureBullet(Icons.Outlined.VerifiedUser, "DKIM-verified bank alerts with manual hold for unclear payments")
 
                         if (!errorMessage.isNullOrBlank()) {
                             Spacer(Modifier.height(14.dp))

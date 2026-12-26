@@ -24,14 +24,11 @@ val SUPPORTED_LANGUAGES = listOf(
 )
 
 data class LocalizedCopy(
-    val navStore: String,
-    val navCheckout: String,
+    val navHome: String,
     val navLinks: String,
-    val navAdmin: String,
-    val navAccount: String,
+    val navMore: String,
     val payWithUpi: String,
     val payNow: String,
-    val cashOnDelivery: String,
     val iHavePaid: String,
     val iAlreadyPaid: String,
     val enterUtrHint: String,
@@ -44,85 +41,76 @@ data class LocalizedCopy(
     val step2: String,
     val step3: String,
     val underReviewNote: String,
-    val experimentalBanner: String,
-    val pricingHeadline: String,
-    val pricingComparison: String,
-    val pricingDisclaimer: String,
+    val directUpiBanner: String,
+    val subscriptionHeadline: String,
+    val subscriptionDisclaimer: String,
     val createLink: String,
-    val markedByCreator: String,
+    val markedBySeller: String,
     val confirmedBySeller: String,
+    val waitingForPayment: String,
 )
 
 object AppStrings {
     private val EN = LocalizedCopy(
-        navStore = "Store",
-        navCheckout = "Checkout",
+        navHome = "Home",
         navLinks = "Links",
-        navAdmin = "Admin",
-        navAccount = "More",
+        navMore = "More",
         payWithUpi = "Pay with UPI App",
         payNow = "Pay now",
-        cashOnDelivery = "Cash on Delivery",
         iHavePaid = "I have paid",
-        iAlreadyPaid = "I already paid (submit UTR)",
+        iAlreadyPaid = "I already paid",
         enterUtrHint = "12-digit UTR / Ref number",
         copyUpiId = "Copy UPI ID",
         copyAmount = "Copy amount",
         shareQr = "Share QR",
-        doublePayWarning = "Do not pay again while your payment is under review.",
+        doublePayWarning = "Do not pay again while your payment is being verified.",
         verifyPayeeNote = "Always verify the payee name in your UPI app before paying.",
-        step1 = "Tap 'Pay with UPI App' or scan QR",
+        step1 = "Choose your UPI app or scan QR",
         step2 = "Check payee name & exact INR amount",
-        step3 = "Return here & tap 'I have paid' with UTR",
-        underReviewNote = "Admin checks your bank account before marking PAID.",
-        experimentalBanner = "Experimental — verify payments in your bank",
-        pricingHeadline = "Rs 599 mein poora saal. Har payment par hamara 0% commission.",
-        pricingComparison = "Many payment gateways charge around 2% + GST platform fee. On Rs 1,00,000 in payments that is about Rs 2,360.",
-        pricingDisclaimer = "We are not a payment gateway. Money goes straight to your UPI. You must verify payments in your bank. Bank and UPI app limits apply.",
+        step3 = "Wait for bank confirmation receipt",
+        underReviewNote = "Seller verifies the bank credit alert before marking PAID.",
+        directUpiBanner = "Direct to UPI • Verify payments in your bank",
+        subscriptionHeadline = "Rs 499 mein poora saal. Har payment par hamara 0% commission.",
+        subscriptionDisclaimer = "Hum payment gateway nahi hain. Payment apne bank mein zaroor check karein.",
         createLink = "Create Link",
-        markedByCreator = "Marked by creator (not bank-verified)",
+        markedBySeller = "Status updated by seller (verify in bank)",
         confirmedBySeller = "Confirmed by seller (not bank-verified)",
+        waitingForPayment = "Waiting for payment",
     )
 
     private val HI = LocalizedCopy(
-        navStore = "स्टोर",
-        navCheckout = "चेकआउट",
+        navHome = "होम",
         navLinks = "लिंक्स",
-        navAdmin = "एडमिन",
-        navAccount = "अधिक",
+        navMore = "अधिक",
         payWithUpi = "UPI ऐप से भुगतान करें",
         payNow = "अभी भुगतान करें",
-        cashOnDelivery = "कैश ऑन डिलीवरी",
         iHavePaid = "मैंने भुगतान कर दिया",
-        iAlreadyPaid = "मैं पहले ही भुगतान कर चुका हूँ (UTR)",
+        iAlreadyPaid = "मैं पहले ही भुगतान कर चुका हूँ",
         enterUtrHint = "12-अंकों का UTR / रेफरेंस नंबर",
         copyUpiId = "UPI ID कॉपी करें",
         copyAmount = "राशि कॉपी करें",
         shareQr = "QR शेयर करें",
-        doublePayWarning = "समीक्षा के दौरान दोबारा भुगतान न करें।",
+        doublePayWarning = "सत्यापन के दौरान दोबारा भुगतान न करें।",
         verifyPayeeNote = "भुगतान से पहले अपने UPI ऐप में प्राप्तकर्ता का नाम ज़रूर जाँचें।",
-        step1 = "'UPI ऐप से भुगतान करें' दबाएँ या QR स्कैन करें",
+        step1 = "UPI ऐप चुनें या QR स्कैन करें",
         step2 = "नाम और सही ₹ राशि की जाँच करें",
-        step3 = "वापस आकर UTR के साथ 'मैंने भुगतान कर दिया' दबाएँ",
-        underReviewNote = "बैंक खाता जाँचने के बाद ही एडमिन PAID मार्क करेंगे।",
-        experimentalBanner = "प्रयोगात्मक — भुगतान अपने बैंक में जाँचें",
-        pricingHeadline = "Rs 599 mein poora saal. Har payment par hamara 0% commission.",
-        pricingComparison = "Kai payment gateways lagbhag 2% + GST platform fee lete hain. Rs 1,00,000 ki payments par yeh lagbhag Rs 2,360 hota hai.",
-        pricingDisclaimer = "Hum payment gateway nahi hain. Paisa seedha aapke UPI par aata hai. Payment aapko apne bank mein check karni hogi. Bank ya UPI app ke apne niyam aur limits lagu honge.",
+        step3 = "बैंक पुष्टि रसीद की प्रतीक्षा करें",
+        underReviewNote = "PAID मार्क करने से पहले विक्रेता बैंक अलर्ट की जाँच करते हैं।",
+        directUpiBanner = "सीधा UPI भुगतान • अपने बैंक में ज़रूर जाँचें",
+        subscriptionHeadline = "Rs 499 mein poora saal. Har payment par hamara 0% commission.",
+        subscriptionDisclaimer = "Hum payment gateway nahi hain. Payment apne bank mein zaroor check karein.",
         createLink = "लिंक बनाएँ",
-        markedByCreator = "निर्माता द्वारा चिह्नित (बैंक सत्यापित नहीं)",
+        markedBySeller = "विक्रेता द्वारा अपडेट (बैंक में जाँचें)",
         confirmedBySeller = "विक्रेता द्वारा पुष्ट (बैंक सत्यापित नहीं)",
+        waitingForPayment = "भुगतान की प्रतीक्षा है",
     )
 
     private val UR = EN.copy(
-        navStore = "اسٹور",
-        navCheckout = "چیک آؤٹ",
+        navHome = "ہوم",
         navLinks = "لنکس",
-        navAdmin = "ایڈمن",
-        navAccount = "مزید",
+        navMore = "مزید",
         payWithUpi = "UPI ایپ سے ادائیگی کریں",
         payNow = "ابھی ادا کریں",
-        cashOnDelivery = "کیش آن ڈیلیوری",
         iHavePaid = "میں نے ادائیگی کر دی ہے",
         copyUpiId = "UPI ID کاپی کریں",
         copyAmount = "رقم کاپی کریں",
@@ -130,74 +118,85 @@ object AppStrings {
         doublePayWarning = "جائزے کے دوران دوبارہ ادائیگی نہ کریں۔",
         verifyPayeeNote = "ادائیگی سے پہلے UPI ایپ میں وصول کنندہ کا نام چیک کریں۔",
         createLink = "لنک بنائیں",
-        experimentalBanner = "تجرباتی — ادائیگی اپنے بینک میں تصدیق کریں",
+        directUpiBanner = "براہ راست UPI — ادائیگی اپنے بینک میں تصدیق کریں",
+        waitingForPayment = "ادائیگی کا انتظار ہے",
     )
 
     private val BN = EN.copy(
-        navStore = "স্টোর", navCheckout = "চেকআউট", navLinks = "লিংক", navAdmin = "অ্যাডমিন", navAccount = "আরও",
+        navHome = "হোম", navLinks = "লিংক", navMore = "আরও",
         payWithUpi = "UPI অ্যাপ দিয়ে পেমেন্ট করুন", payNow = "এখনই পে করুন", iHavePaid = "আমি পেমেন্ট করেছি",
         copyUpiId = "UPI ID কপি করুন", copyAmount = "টাকার পরিমাণ কপি করুন", createLink = "লিংক তৈরি করুন",
         verifyPayeeNote = "পেমেন্টের আগে UPI অ্যাপে প্রাপকের নাম যাচাই করুন।",
         doublePayWarning = "পর্যালোচনা চলাকালীন আবার পেমেন্ট করবেন না।",
+        waitingForPayment = "পেমেন্টের জন্য অপেক্ষা করা হচ্ছে",
     )
 
     private val TE = EN.copy(
-        navStore = "స్టోర్", navCheckout = "చెక్‌అవుట్", navLinks = "లింక్‌లు", navAdmin = "అడ్మిన్", navAccount = "మరిన్ని",
+        navHome = "హోమ్", navLinks = "లింక్‌లు", navMore = "మరిన్ని",
         payWithUpi = "UPI యాప్‌తో చెల్లించండి", payNow = "ఇప్పుడే చెల్లించండి", iHavePaid = "నేను చెల్లించాను",
         copyUpiId = "UPI ID కాపీ చేయండి", copyAmount = "మొత్తం కాపీ చేయండి", createLink = "లింక్ సృష్టించండి",
         verifyPayeeNote = "చెల్లించే ముందు UPI యాప్‌లో పేరు సరిచూడండి.",
+        waitingForPayment = "చెల్లింపు కోసం వేచి ఉంది",
     )
 
     private val MR = EN.copy(
-        navStore = "स्टोअर", navCheckout = "चेकआउट", navLinks = "लिंक्स", navAdmin = "अ‍ॅडमिन", navAccount = "अधिक",
+        navHome = "होम", navLinks = "लिंक्स", navMore = "अधिक",
         payWithUpi = "UPI अ‍ॅपने पैसे द्या", payNow = "आत्ता भरा", iHavePaid = "मी पेमेंट केले आहे",
         copyUpiId = "UPI ID कॉपी करा", copyAmount = "रक्कम कॉपी करा", createLink = "लिंक तयार करा",
         verifyPayeeNote = "पैसे देण्यापूर्वी UPI अ‍ॅपमध्ये नाव तपासा.",
+        waitingForPayment = "पेमेंटची प्रतीक्षा आहे",
     )
 
     private val TA = EN.copy(
-        navStore = "கடை", navCheckout = "செக்அவுட்", navLinks = "இணைப்புகள்", navAdmin = "நிர்வாகி", navAccount = "மேலும்",
+        navHome = "முகப்பு", navLinks = "இணைப்புகள்", navMore = "மேலும்",
         payWithUpi = "UPI செயலி மூலம் செலுத்தவும்", payNow = "இப்போதே செலுத்தவும்", iHavePaid = "நான் செலுத்திவிட்டேன்",
         copyUpiId = "UPI ID நகலெடுக்கவும்", copyAmount = "தொகையை நகலெடுக்கவும்", createLink = "இணைப்பை உருவாக்கு",
         verifyPayeeNote = "செலுத்தும் முன் UPI செயலியில் பெயரைச் சரிபார்க்கவும்.",
+        waitingForPayment = "கட்டணத்திற்காக காத்திருக்கிறது",
     )
 
     private val GU = EN.copy(
-        navStore = "સ્ટોર", navCheckout = "ચેકઆઉટ", navLinks = "લિંક્સ", navAdmin = "એડમિન", navAccount = "વધુ",
+        navHome = "હોમ", navLinks = "લિંક્સ", navMore = "વધુ",
         payWithUpi = "UPI એપથી ચૂકવો", payNow = "હમણાં ચૂકવો", iHavePaid = "મેં ચુકવણી કરી દીધી છે",
         copyUpiId = "UPI ID કોપી કરો", copyAmount = "રકમ કોપી કરો", createLink = "લિંક બનાવો",
         verifyPayeeNote = "ચુકવણી પહેલાં UPI એપમાં નામ ચકાસો.",
+        waitingForPayment = "ચુકવણીની રાહ જોવાઈ રહી છે",
     )
 
     private val KN = EN.copy(
-        navStore = "ಸ್ಟೋರ್", navCheckout = "ಚೆಕ್‌ಔಟ್", navLinks = "ಲಿಂಕ್‌ಗಳು", navAdmin = "ಅಡ್ಮಿನ್", navAccount = "ಇನ್ನಷ್ಟು",
+        navHome = "ಹೋಮ್", navLinks = "ಲಿಂಕ್‌ಗಳು", navMore = "ಇನ್ನಷ್ಟು",
         payWithUpi = "UPI ಆ್ಯಪ್‌ನಲ್ಲಿ ಪಾವತಿಸಿ", payNow = "ಈಗ ಪಾವತಿಸಿ", iHavePaid = "ನಾನು ಪಾವತಿಸಿದ್ದೇನೆ",
         copyUpiId = "UPI ID ಕಾಪಿ ಮಾಡಿ", copyAmount = "ಮೊತ್ತ ಕಾಪಿ ಮಾಡಿ", createLink = "ಲಿಂಕ್ ರಚಿಸಿ",
         verifyPayeeNote = "ಪಾವತಿಸುವ ಮೊದಲು UPI ಆ್ಯಪ್‌ನಲ್ಲಿ ಹೆಸರನ್ನು ಪರಿಶೀಲಿಸಿ.",
+        waitingForPayment = "ಪಾವತಿಗಾಗಿ ಕಾಯಲಾಗುತ್ತಿದೆ",
     )
 
     private val OR = EN.copy(
-        navStore = "ଷ୍ଟୋର୍", navCheckout = "ଚେକ୍‌ଆଉଟ୍", navLinks = "ଲିଙ୍କ୍", navAdmin = "ଆଡମିନ୍", navAccount = "ଅଧିକ",
+        navHome = "ହୋମ୍", navLinks = "ଲିଙ୍କ୍", navMore = "ଅଧିକ",
         payWithUpi = "UPI ଆପ୍‌ରେ ଦିଅନ୍ତୁ", payNow = "ଏବେ ପେ କରନ୍ତୁ", iHavePaid = "ମୁଁ ପେମେଣ୍ଟ କରିସାରିଛି",
         createLink = "ଲିଙ୍କ୍ ତିଆରି କରନ୍ତୁ",
+        waitingForPayment = "ପେମେଣ୍ଟ ପାଇଁ ଅପେକ୍ଷା କରାଯାଉଛି",
     )
 
     private val ML = EN.copy(
-        navStore = "സ്റ്റോർ", navCheckout = "ചെക്ക്ഔട്ട്", navLinks = "ലിങ്കുകൾ", navAdmin = "അഡ്മിൻ", navAccount = "കൂടുതൽ",
+        navHome = "ഹോം", navLinks = "ലിങ്കുകൾ", navMore = "കൂടുതൽ",
         payWithUpi = "UPI ആപ്പിൽ അടയ്ക്കുക", payNow = "ഇപ്പോൾ അടയ്ക്കുക", iHavePaid = "ഞാൻ അടച്ചു കഴിഞ്ഞു",
         createLink = "ലിങ്ക് ഉണ്ടാക്കുക",
+        waitingForPayment = "പേയ്‌മെന്റിനായി കാത്തിരിക്കുന്നു",
     )
 
     private val PA = EN.copy(
-        navStore = "ਸਟੋਰ", navCheckout = "ਚੈੱਕਆਉਟ", navLinks = "ਲਿੰਕ", navAdmin = "ਐਡਮਿਨ", navAccount = "ਹੋਰ",
+        navHome = "ਹੋਮ", navLinks = "ਲਿੰਕ", navMore = "ਹੋਰ",
         payWithUpi = "UPI ਐਪ ਨਾਲ ਭੁਗਤਾਨ ਕਰੋ", payNow = "ਹੁਣੇ ਭੁਗਤਾਨ ਕਰੋ", iHavePaid = "ਮੈਂ ਭੁਗਤਾਨ ਕਰ ਦਿੱਤਾ ਹੈ",
         createLink = "ਲਿੰਕ ਬਣਾਓ",
+        waitingForPayment = "ਭੁਗਤਾਨ ਦੀ ਉਡੀਕ ਹੈ",
     )
 
     private val AS = EN.copy(
-        navStore = "ষ্টোৰ", navCheckout = "চেকআউট", navLinks = "লিংক", navAdmin = "এডমিন", navAccount = "অধিক",
+        navHome = "হোম", navLinks = "লিংক", navMore = "অধিক",
         payWithUpi = "UPI এপৰ জৰিয়তে পৰিশোধ কৰক", payNow = "এতিয়াই পৰিশোধ কৰক", iHavePaid = "মই পৰিশোধ কৰিলোঁ",
         createLink = "লিংক বনাওক",
+        waitingForPayment = "পেমেণ্টৰ বাবে অপেক্ষা কৰি আছে",
     )
 
     fun forCode(code: String): LocalizedCopy = when (code) {

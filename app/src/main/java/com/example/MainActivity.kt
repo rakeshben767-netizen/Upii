@@ -11,16 +11,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.AdminPanelSettings
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.QrCode2
-import androidx.compose.material.icons.outlined.Storefront
-import androidx.compose.material.icons.rounded.AccountCircle
-import androidx.compose.material.icons.rounded.AdminPanelSettings
+import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.QrCode2
-import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -61,23 +57,22 @@ import com.example.auth.attemptAutoSignIn
 import com.example.auth.getFirebaseAuthOrNull
 import com.example.auth.signOutUser
 import com.example.data.MerchantSettings
+import com.example.data.OWNER_EMAIL
 import com.example.data.PayLiteRepository
+import com.example.data.SessionState
 import com.example.data.UiState
 import com.example.domain.AppStrings
 import com.example.ui.AppTab
 import com.example.ui.PayLiteViewModel
-import com.example.data.SessionState
 import com.example.ui.components.BrandedCheckoutSheet
 import com.example.ui.components.ErrorStateView
 import com.example.ui.components.LoadingStateView
-import com.example.ui.screens.AccountScreen
-import com.example.ui.screens.AdminScreen
 import com.example.ui.screens.AuthScreen
-import com.example.ui.screens.CheckoutScreen
+import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LinksScreen
+import com.example.ui.screens.MoreScreen
 import com.example.ui.screens.PrivacyDisclosureSheet
 import com.example.ui.screens.SetupWizardScreen
-import com.example.ui.screens.StoreScreen
 import com.example.ui.theme.PayLiteTheme
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -161,7 +156,7 @@ private fun PayLiteRoot() {
                                 currentUserId = user.uid,
                                 userEmail = user.email.orEmpty(),
                                 displayName = user.displayName.orEmpty(),
-                                isOwnerVerified = user.isEmailVerified && user.email.equals("rakeshben35@gmail.com", ignoreCase = true)
+                                isOwnerVerified = user.isEmailVerified && user.email.equals(OWNER_EMAIL, ignoreCase = true)
                             )
                         }
                     }
@@ -189,18 +184,11 @@ private fun PayLiteAppShell(
     val languageCode by vm.languageCode.collectAsStateWithLifecycle()
     val nowEpochMs by vm.nowEpochMs.collectAsStateWithLifecycle()
     val isBusy by vm.isBusy.collectAsStateWithLifecycle()
-    val activeSessionId by vm.activeSessionId.collectAsStateWithLifecycle()
 
     val profileState by vm.userProfile.collectAsStateWithLifecycle()
     val settingsState by vm.merchantSettings.collectAsStateWithLifecycle()
     val sessionsState by vm.sessions.collectAsStateWithLifecycle()
     val linksState by vm.paymentLinks.collectAsStateWithLifecycle()
-    val subsState by vm.subscriptions.collectAsStateWithLifecycle()
-    val ticketsState by vm.supportTickets.collectAsStateWithLifecycle()
-    val auditState by vm.auditLogs.collectAsStateWithLifecycle()
-    val funnelState by vm.funnelEvents.collectAsStateWithLifecycle()
-    val alertResults by vm.alertMatchResults.collectAsStateWithLifecycle()
-    val reconResults by vm.reconciliationResults.collectAsStateWithLifecycle()
     val showSetupWizard by vm.showSetupWizard.collectAsStateWithLifecycle()
     val showPrivacyPage by vm.showPrivacyPage.collectAsStateWithLifecycle()
     val checkoutSheetSessionId by vm.checkoutSheetSessionId.collectAsStateWithLifecycle()
@@ -220,19 +208,11 @@ private fun PayLiteAppShell(
     val profile = (profileState as? UiState.Success)?.data
     val sessions = (sessionsState as? UiState.Success)?.data.orEmpty()
     val links = (linksState as? UiState.Success)?.data.orEmpty()
-    val subs = (subsState as? UiState.Success)?.data.orEmpty()
-    val tickets = (ticketsState as? UiState.Success)?.data.orEmpty()
-    val auditLogs = (auditState as? UiState.Success)?.data.orEmpty()
-    val funnel = remember(funnelState) {
-        vm.computeFunnel((funnelState as? UiState.Success)?.data.orEmpty())
-    }
 
     val navItems = listOf(
-        Triple(AppTab.STORE, copy.navStore, Pair(Icons.Rounded.Storefront, Icons.Outlined.Storefront)),
-        Triple(AppTab.CHECKOUT, copy.navCheckout, Pair(Icons.Rounded.QrCode2, Icons.Outlined.QrCode2)),
+        Triple(AppTab.HOME, copy.navHome, Pair(Icons.Rounded.Home, Icons.Outlined.Home)),
         Triple(AppTab.LINKS, copy.navLinks, Pair(Icons.Rounded.Link, Icons.Outlined.Link)),
-        Triple(AppTab.ADMIN, copy.navAdmin, Pair(Icons.Rounded.AdminPanelSettings, Icons.Outlined.AdminPanelSettings)),
-        Triple(AppTab.ACCOUNT, copy.navAccount, Pair(Icons.Rounded.AccountCircle, Icons.Outlined.AccountCircle)),
+        Triple(AppTab.MORE, copy.navMore, Pair(Icons.Rounded.MoreHoriz, Icons.Outlined.MoreHoriz)),
     )
 
     CompositionLocalProvider(LocalLayoutDirection provides direction) {
@@ -302,41 +282,25 @@ private fun PayLiteAppShell(
 
                     Box(modifier = Modifier.weight(1f).fillMaxSize()) {
                         when (selectedTab) {
-                            AppTab.STORE -> StoreScreen(
+                            AppTab.HOME -> HomeScreen(
+                                profile = profile,
                                 settings = settings,
                                 sessions = sessions,
+                                links = links,
                                 nowEpochMs = nowEpochMs,
                                 isBusy = isBusy,
                                 copy = copy,
-                                onBuyProduct = { prod, testQueue -> vm.startProductCheckout(prod, testQueue, openAsSheet = true) },
+                                onCreateExactCheckout = { amt, note ->
+                                    vm.createExactQuickCheckout(amt, note, openSheet = true)
+                                },
+                                onCreatePaymentLink = { upi, payee, amt, note, exp, done ->
+                                    vm.createPaymentLink(upi, payee, amt, note, exp) { done() }
+                                },
                                 onOpenSession = { vm.openCheckoutSheetFor(it) },
                                 onOpenSetupWizard = { vm.openSetupWizard(true) },
-                                sellerDisplayName = profile?.effectiveBusinessName.orEmpty().ifBlank { settings.payeeName },
-                                sellerUpiId = profile?.upiId.orEmpty().ifBlank { settings.upiId }
+                                onGoToLinks = { vm.selectTab(AppTab.LINKS) },
+                                onToast = { vm.emitToast(it) }
                             )
-
-                            AppTab.CHECKOUT -> when (sessionsState) {
-                                is UiState.Loading -> LoadingStateView("Loading checkout...")
-                                is UiState.Error -> ErrorStateView((sessionsState as UiState.Error).message)
-                                is UiState.Success -> CheckoutScreen(
-                                    sessions = sessions,
-                                    selectedSessionId = activeSessionId,
-                                    settings = settings,
-                                    nowEpochMs = nowEpochMs,
-                                    isBusy = isBusy,
-                                    copy = copy,
-                                    onSelectSession = { vm.openSession(it) },
-                                    onGoToStore = { vm.selectTab(AppTab.STORE) },
-                                    onPromoteQueued = { vm.promoteQueuedSession(it) },
-                                    onMarkExpired = { vm.markSessionExpired(it) },
-                                    onCancelSession = { vm.cancelSession(it) },
-                                    onSubmitPaid = { s, utr, done -> vm.submitPaidClaim(s, utr, done) },
-                                    onPlaceCod = { vm.placeCod(it) },
-                                    onRecordFunnel = { t, m -> vm.recordFunnel(t, m) },
-                                    onCreateTicket = { sid, sub, msg, done -> vm.submitSupportTicket(sid, sub, msg, done) },
-                                    onToast = { vm.emitToast(it) }
-                                )
-                            }
 
                             AppTab.LINKS -> when (linksState) {
                                 is UiState.Loading -> LoadingStateView("Loading payment links...")
@@ -353,36 +317,12 @@ private fun PayLiteAppShell(
                                     onReviewBuyerClaim = { id, ok -> vm.reviewLinkBuyerClaim(id, ok) },
                                     onSubmitBuyerUtr = { link, utr, done -> vm.submitLinkUtr(link, utr, done) },
                                     onReportLink = { vm.reportLink(it) },
-                                    onOpenPricing = { vm.selectTab(AppTab.ACCOUNT) },
+                                    onOpenMore = { vm.selectTab(AppTab.MORE) },
                                     onToast = { vm.emitToast(it) }
                                 )
                             }
 
-                            AppTab.ADMIN -> AdminScreen(
-                                isAdmin = vm.isAdmin,
-                                settings = settings,
-                                sessions = sessions,
-                                links = links,
-                                subscriptions = subs,
-                                tickets = tickets,
-                                auditLogs = auditLogs,
-                                funnel = funnel,
-                                alertResults = alertResults,
-                                reconResults = reconResults,
-                                copy = copy,
-                                onSetOrderState = { s, st -> vm.adminSetOrderState(s, st) },
-                                onOpenSession = { vm.openSession(it) },
-                                onParseAlert = { sender, hdr, body -> vm.parseAndMatchBankAlert(sender, hdr, body) },
-                                onRunCsvReconcile = { vm.runBankCsvReconciliation(it) },
-                                onMarkReconciled = { vm.markMatchedOrdersReconciled() },
-                                onReviewSubscription = { order, approve -> vm.reviewSubscription(order, approve) },
-                                onToggleLinkDisabled = { id, dis -> vm.adminToggleLinkDisabled(id, dis) },
-                                onResolveTicket = { vm.resolveTicket(it) },
-                                onToast = { vm.emitToast(it) }
-                            )
-
-                            AppTab.ACCOUNT -> AccountScreen(
-                                isAdmin = vm.isAdmin,
+                            AppTab.MORE -> MoreScreen(
                                 profile = profile,
                                 settings = settings,
                                 links = links,
@@ -391,13 +331,13 @@ private fun PayLiteAppShell(
                                 copy = copy,
                                 onSelectLanguage = { vm.setLanguage(it) },
                                 onSaveMyUpi = { u, p -> vm.updateMyUpiProfile(u, p) },
-                                onSaveMerchantSettings = { vm.saveMerchantSettings(it) },
                                 onSubmitSubscriptionUtr = { vm.submitSubscription(it) },
-                                onSignOut = onSignOut,
-                                onToast = { vm.emitToast(it) },
                                 onOpenSetupWizard = { vm.openSetupWizard(true) },
                                 onOpenPrivacyPage = { vm.openPrivacyPage(true) },
-                                onDisconnectGmail = { vm.disconnectGmail() }
+                                onDisconnectGmail = { vm.disconnectGmail() },
+                                onReportLink = { vm.reportLink(it) },
+                                onSignOut = onSignOut,
+                                onToast = { vm.emitToast(it) }
                             )
                         }
                     }
@@ -429,7 +369,7 @@ private fun PayLiteAppShell(
                 )
             }
 
-            // Branded Checkout ModalBottomSheet
+            // Gateway-Style Checkout ModalBottomSheet (no login needed for payer view)
             val sheetSession = checkoutSheetSessionId?.let { id -> sessions.firstOrNull { it.id == id } }
             if (sheetSession != null) {
                 BrandedCheckoutSheet(
@@ -440,15 +380,8 @@ private fun PayLiteAppShell(
                     autoPayOutcome = lastAutoPayOutcome,
                     onDismiss = { vm.dismissCheckoutSheet() },
                     onSubmitUtr = { utr -> vm.submitPaidClaim(sheetSession, utr) },
-                    onSimulateEmail = { sender, hdr, body, ts ->
-                        vm.simulateAutoPayEmail(sheetSession, sender, hdr, body, ts)
-                    },
                     onApprove = { vm.adminSetOrderState(sheetSession, SessionState.PAID) },
                     onReject = { vm.adminSetOrderState(sheetSession, SessionState.FAILED) },
-                    onOpenFullCheckout = {
-                        vm.dismissCheckoutSheet()
-                        vm.openSession(sheetSession.id)
-                    },
                     onToast = { vm.emitToast(it) }
                 )
             }

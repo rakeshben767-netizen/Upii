@@ -180,7 +180,7 @@ service cloud.firestore {
     function isValidSubscriptionOrder(data) {
       return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
              data.userEmail is string && data.userEmail.size() <= 200 &&
-             data.amountPaise == 59900 &&
+             data.amountPaise == 49900 &&
              isValidUtr(data.utr) &&
              data.status in ['UNDER_REVIEW', 'APPROVED', 'REJECTED'] &&
              data.durationDays == 365 &&
@@ -365,7 +365,7 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Subscription requests (Rs 599/yr): user creates UNDER_REVIEW; only admin approves/rejects
+    // Subscription requests (Rs 499/yr): user creates UNDER_REVIEW; only admin approves/rejects
     match /subscriptions/{subId} {
       allow get: if isSignedIn() && isValidId(subId) && (existing().userId == request.auth.uid || isAdmin());
       allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());

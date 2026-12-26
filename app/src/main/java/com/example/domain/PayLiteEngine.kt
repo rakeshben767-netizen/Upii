@@ -222,6 +222,31 @@ object PayLiteEngine {
     }
 
     /**
+     * Checks whether another unexpired active UPI payment session already exists
+     * for the exact same (merchantUpiId, exactAmountPaise) pair.
+     */
+    fun hasActiveExactAmountConflict(
+        merchantUpiId: String,
+        exactAmountPaise: Long,
+        sessions: List<PaymentSession>,
+        nowMs: Long,
+    ): Boolean {
+        val normUpi = merchantUpiId.trim()
+        return sessions.any { s ->
+            s.merchantUpiId.equals(normUpi, ignoreCase = true) &&
+                s.amountPaise == exactAmountPaise &&
+                s.parsedMode == com.example.data.PaymentMode.UPI &&
+                s.parsedState in setOf(
+                    SessionState.CREATED,
+                    SessionState.ACTIVE,
+                    SessionState.PROCESSING,
+                    SessionState.UNDER_REVIEW
+                ) &&
+                s.expiresAtEpochMs > nowMs
+        }
+    }
+
+    /**
      * Parses bank credit alert emails (Gmail read-only format) for amount, 12-digit UTR,
      * sender allowlist check, SPF/DKIM authentication, and optional bank-domain DKIM check.
      */

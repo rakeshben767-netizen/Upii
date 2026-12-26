@@ -82,6 +82,14 @@ import com.example.ui.theme.OnErrorContainer
 import com.example.ui.theme.OnMintContainer
 import com.example.util.ShareHelper
 
+private enum class LinkFilter(val label: String) {
+    ALL("All"),
+    PENDING("Pending"),
+    PAID("Paid"),
+    FAILED("Failed"),
+    EXPIRED("Expired"),
+}
+
 @Composable
 fun LinksScreen(
     profile: UserProfile?,
@@ -93,7 +101,7 @@ fun LinksScreen(
     onReviewBuyerClaim: (String, Boolean) -> Unit,
     onSubmitBuyerUtr: (PaymentLink, String, () -> Unit) -> Unit,
     onReportLink: (String) -> Unit,
-    onOpenPricing: () -> Unit,
+    onOpenMore: () -> Unit,
     onToast: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -102,6 +110,7 @@ fun LinksScreen(
     var kitLink by remember { mutableStateOf<Pair<PaymentLink, LinkChannel>?>(null) }
     var pendingKitChannel by remember { mutableStateOf<LinkChannel?>(null) }
     var lastSeenTopLinkId by remember { mutableStateOf(links.firstOrNull()?.id) }
+    var selectedFilter by remember { mutableStateOf(LinkFilter.ALL) }
 
     // Auto-open the chosen channel's Setup & Integration Kit right after link creation
     val topLink = links.firstOrNull()
@@ -112,6 +121,25 @@ fun LinksScreen(
             pendingKitChannel = null
             lastSeenTopLinkId = topLink.id
         }
+    }
+
+    val filteredLinks = remember(links, selectedFilter, nowEpochMs) {
+        links.filter { link ->
+            val expired = link.isExpiredAt(nowEpochMs)
+            when (selectedFilter) {
+                LinkFilter.ALL -> true
+                LinkFilter.PENDING -> !expired && !link.disabled && link.parsedCreatorStatus == LinkCreatorStatus.PENDING
+                LinkFilter.PAID -> link.parsedCreatorStatus == LinkCreatorStatus.COMPLETED
+                LinkFilter.FAILED -> link.parsedCreatorStatus == LinkCreatorStatus.FAILED || link.disabled
+                LinkFilter.EXPIRED -> expired
+            }
+        }
+    }
+    val paidTotal = remember(links) {
+        links.filter { it.parsedCreatorStatus == LinkCreatorStatus.COMPLETED }.sumOf { it.amountPaise }
+    }
+    val pendingTotal = remember(links, nowEpochMs) {
+        links.filter { !it.isExpiredAt(nowEpochMs) && !it.disabled && it.parsedCreatorStatus == LinkCreatorStatus.PENDING }.sumOf { it.amountPaise }
     }
 
     val canCreate = profile?.canCreateLinks(nowEpochMs) ?: true
@@ -162,7 +190,7 @@ fun LinksScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                // Plan / Trial Banner
+                // Totals & Quota Summary
                 Card(
                     shape = MaterialTheme.shapes.large,
                     colors = CardDefaults.cardColors(
@@ -170,32 +198,58 @@ fun LinksScreen(
                     ),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            val planTitle = when {
-                                profile?.isOwner == true -> "Owner Unlimited Plan"
-                                profile?.parsedPlanStatus == PlanStatus.ACTIVE -> "Yearly Plan Active${daysLeft?.let { " ($it days left)" } ?: ""}"
-                                else -> "Free Trial: $trialUsed / $TRIAL_MAX_LINKS links ($TRIAL_DURATION_DAYS days)"
+                    Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                val planTitle = when {
+                                    profile?.isOwner == true -> "Unlimited Links"
+                                    profile?.parsedPlanStatus == PlanStatus.ACTIVE -> "Active${daysLeft?.let { " • $it days left" } ?: ""}"
+                                    else -> "Free quota: $trialUsed / $TRIAL_MAX_LINKS links ($TRIAL_DURATION_DAYS days)"
+                                }
+                                Text(
+                                    planTitle,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = if (canCreate) OnMintContainer else OnAmberContainer
+                                )
+                                Text(
+                                    "0% commission • Direct to your UPI ID",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (canCreate) OnMintContainer else OnAmberContainer
+                                )
                             }
-                            Text(
-                                planTitle,
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                color = if (canCreate) OnMintContainer else OnAmberContainer
-                            )
-                            Text(
-                                "0% commission • Money goes straight to your UPI ID",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (canCreate) OnMintContainer else OnAmberContainer
-                            )
+                            if (profile?.isOwner != true && (!canCreate || (daysLeft != null && daysLeft <= 15))) {
+                                TextButton(onClick = onOpenMore) { Text("₹499/yr") }
+                            }
                         }
-                        if (profile?.isOwner != true && (!canCreate || (daysLeft != null && daysLeft <= 15))) {
-                            TextButton(onClick = onOpenPricing) { Text("₹599/yr") }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Paid Total", style = MaterialTheme.typography.labelSmall, color = if (canCreate) OnMintContainer else OnAmberContainer)
+                                Text(
+                                    PayLiteEngine.formatInr(paidTotal),
+                                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold),
+                                    color = if (canCreate) OnMintContainer else OnAmberContainer
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Pending Total", style = MaterialTheme.typography.labelSmall, color = if (canCreate) OnMintContainer else OnAmberContainer)
+                                Text(
+                                    PayLiteEngine.formatInr(pendingTotal),
+                                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold),
+                                    color = if (canCreate) OnMintContainer else OnAmberContainer
+                                )
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text("Count", style = MaterialTheme.typography.labelSmall, color = if (canCreate) OnMintContainer else OnAmberContainer)
+                                Text(
+                                    links.size.toString(),
+                                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold),
+                                    color = if (canCreate) OnMintContainer else OnAmberContainer
+                                )
+                            }
                         }
                     }
                 }
@@ -203,7 +257,7 @@ fun LinksScreen(
 
             item {
                 Button(
-                    onClick = { if (canCreate) showCreateDialog = true else onOpenPricing() },
+                    onClick = { if (canCreate) showCreateDialog = true else onOpenMore() },
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -212,22 +266,42 @@ fun LinksScreen(
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(if (canCreate) copy.createLink else "Unlock Links — ₹599/year", fontWeight = FontWeight.Bold)
+                    Text(if (canCreate) copy.createLink else "Limit Reached — Open More (₹499/yr)", fontWeight = FontWeight.Bold)
                 }
             }
 
-            if (links.isEmpty()) {
+            item {
+                androidx.compose.foundation.lazy.LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    items(LinkFilter.entries, key = { it.name }) { filter ->
+                        FilterChip(
+                            selected = selectedFilter == filter,
+                            onClick = { selectedFilter = filter },
+                            label = { Text(filter.label, maxLines = 1) },
+                            modifier = Modifier.testTag("links_filter_${filter.name.lowercase()}")
+                        )
+                    }
+                }
+            }
+
+            if (filteredLinks.isEmpty()) {
                 item {
                     EmptyStateView(
-                        title = "No payment links yet",
-                        subtitle = "Create a direct UPI link & QR for your own UPI ID. Payers verify your name and pay straight to you.",
+                        title = if (links.isEmpty()) "No payment links yet" else "No ${selectedFilter.label.lowercase()} links",
+                        subtitle = if (links.isEmpty()) {
+                            "Create a direct UPI link & QR for your own UPI ID. Payers verify your name and pay straight to you."
+                        } else {
+                            "Switch filters above or create a new payment link."
+                        },
                         icon = Icons.Outlined.Link,
-                        actionLabel = if (canCreate) copy.createLink else null,
-                        onAction = if (canCreate) ({ showCreateDialog = true }) else null
+                        actionLabel = if (links.isEmpty() && canCreate) copy.createLink else null,
+                        onAction = if (links.isEmpty() && canCreate) ({ showCreateDialog = true }) else null
                     )
                 }
             } else {
-                items(links, key = { it.id }) { link ->
+                items(filteredLinks, key = { it.id }) { link ->
                     PaymentLinkCard(
                         link = link,
                         nowEpochMs = nowEpochMs,
@@ -323,8 +397,8 @@ private fun PaymentLinkCard(
                 }
             }
 
-            // Creator status chips (explicitly labeled "marked by creator")
-            Text(copy.markedByCreator, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Seller status chips
+            Text(copy.markedBySeller, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 LinkCreatorStatus.entries.forEach { st ->
                     FilterChip(
