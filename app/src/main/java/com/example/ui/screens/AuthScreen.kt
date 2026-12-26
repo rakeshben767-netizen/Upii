@@ -191,8 +191,8 @@ fun AuthScreen(
 
                         Button(
                             onClick = {
-                                if (!firebaseReady) {
-                                    errorMessage = "Online authentication requires Firebase configuration (google-services.json)."
+                                if (!isFirebaseInitialized(context)) {
+                                    errorMessage = "This APK was built without google-services.json. Download the APK directly from AI Studio Settings/Export, or add app/google-services.json on GitHub before building."
                                     return@Button
                                 }
                                 val cm = credentialManager ?: run {

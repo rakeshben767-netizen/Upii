@@ -16,6 +16,7 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.Companion.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
 import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
+import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.auth
@@ -48,7 +49,17 @@ private fun resolveDefaultWebClientId(context: Context): String? {
 }
 
 fun isFirebaseInitialized(context: Context): Boolean = try {
-    FirebaseApp.getApps(context).isNotEmpty() || FirebaseApp.initializeApp(context) != null
+    val appCtx = context.applicationContext ?: context
+    if (FirebaseApp.getApps(appCtx).isNotEmpty()) {
+        true
+    } else {
+        val options = FirebaseOptions.fromResource(appCtx)
+        if (options != null) {
+            FirebaseApp.initializeApp(appCtx, options) != null
+        } else {
+            FirebaseApp.initializeApp(appCtx) != null
+        }
+    }
 } catch (e: Exception) {
     Log.w("Auth", "Firebase is not initialized: ${e.message}")
     false
