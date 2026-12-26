@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.VerifiedUser
@@ -33,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,8 +58,10 @@ import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.auth.getAppSha1Fingerprint
 import com.example.auth.isFirebaseInitialized
 import com.example.auth.onGoogleSignInClicked
+import com.example.util.ShareHelper
 import com.example.ui.theme.DeepEmerald
 import com.example.ui.theme.EmeraldBright
 import com.example.ui.theme.ErrorContainer
@@ -178,12 +182,29 @@ fun AuthScreen(
                                 shape = MaterialTheme.shapes.small,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text(
-                                    text = errorMessage.orEmpty(),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = OnErrorContainer,
-                                    modifier = Modifier.padding(12.dp)
-                                )
+                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        text = errorMessage.orEmpty(),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = OnErrorContainer
+                                    )
+                                    if (errorMessage.orEmpty().contains("SHA-1", ignoreCase = true)) {
+                                        val sha1 = remember(context) { getAppSha1Fingerprint(context) }
+                                        TextButton(
+                                            onClick = { ShareHelper.copyText(context, "PayLite SHA-1", sha1) },
+                                            modifier = Modifier.testTag("copy_sha1_button")
+                                        ) {
+                                            Icon(
+                                                Icons.Outlined.ContentCopy,
+                                                contentDescription = "Copy SHA-1 fingerprint",
+                                                tint = OnErrorContainer,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("Copy SHA-1", color = OnErrorContainer, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
+                                }
                             }
                         }
 
