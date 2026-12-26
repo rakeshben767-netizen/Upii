@@ -487,10 +487,21 @@ private fun CreateLinkDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("link_payee_input")
                 )
+                val parsedLinkPaise = PayLiteEngine.parseRupeesToPaise(amount)
                 OutlinedTextField(
                     value = amount,
-                    onValueChange = { amount = it },
-                    label = { Text("Amount (INR ₹)") },
+                    onValueChange = { amount = it.filter { c -> c.isDigit() || c == '.' }.take(13) },
+                    label = { Text("Amount (₹1 – ₹1,00,00,00,000)") },
+                    supportingText = {
+                        if (amount.isNotBlank() && !validAmount) {
+                            Text("Enter ₹1 to ₹1,00,00,00,000 (1 Billion)")
+                        } else if (parsedLinkPaise != null && parsedLinkPaise > PayLiteEngine.UPI_BANK_LIMIT_PAISE) {
+                            Text(
+                                "Bank/NPCI UPI apps usually limit a single transfer to ₹1,00,000.",
+                                color = OnAmberContainer
+                            )
+                        }
+                    },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     isError = amount.isNotBlank() && !validAmount,
                     singleLine = true,

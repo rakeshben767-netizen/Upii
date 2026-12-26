@@ -278,7 +278,7 @@ class PayLiteRepository(
         val uid = requireUserId()
         val path = "sessions"
         return try {
-            require(amountPaise in 100L..100_000_000L) { "Amount must be between ₹1 and ₹10,00,000" }
+            require(amountPaise in 100L..PayLiteEngine.MAX_AMOUNT_PAISE) { "Amount must be between ₹1 and ₹1,00,00,00,000 (1 Billion)" }
             require(PayLiteEngine.isValidUpiId(merchantUpiId)) { "Merchant UPI ID is not configured properly" }
 
             // Fetch user's existing sessions to check idempotency and allocate unique paise offset
@@ -407,7 +407,7 @@ class PayLiteRepository(
         val uid = requireUserId()
         val path = "sessions"
         return try {
-            require(amountPaise in 100L..100_000_000L) { "Amount must be between ₹1 and ₹10,00,000" }
+            require(amountPaise in 100L..PayLiteEngine.MAX_AMOUNT_PAISE) { "Amount must be between ₹1 and ₹1,00,00,00,000 (1 Billion)" }
             require(PayLiteEngine.isValidUpiId(merchantUpiId)) { "Complete UPI ID setup before creating a payment" }
 
             val nowMs = System.currentTimeMillis()
@@ -804,7 +804,7 @@ class PayLiteRepository(
         return try {
             require(PayLiteEngine.isValidUpiId(upiId)) { "Invalid UPI ID format (e.g. shop@okaxis)" }
             require(payeeName.trim().isNotEmpty()) { "Payee name is required" }
-            require(amountPaise in 100L..100_000_000L) { "Amount must be between ₹1 and ₹10,00,000" }
+            require(amountPaise in 100L..PayLiteEngine.MAX_AMOUNT_PAISE) { "Amount must be between ₹1 and ₹1,00,00,00,000 (1 Billion)" }
             val now = System.currentTimeMillis()
             if (!profile.canCreateLinks(now)) {
                 throw IllegalStateException("Free limit reached ($TRIAL_MAX_LINKS links / $TRIAL_DURATION_DAYS days). Activate ₹499/year in Settings to continue.")

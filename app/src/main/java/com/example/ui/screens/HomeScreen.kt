@@ -135,7 +135,7 @@ fun HomeScreen(
     var newPriceInput by remember { mutableStateOf("") }
     var showCodePreview by remember { mutableStateOf(false) }
 
-    val multiPrices = remember { mutableStateListOf(250, 376, 600, 449, 299) }
+    val multiPrices = remember { mutableStateListOf(250L, 473L, 600L, 449L, 299L) }
 
     val effectiveUpi = profile?.upiId.orEmpty().ifBlank { settings.upiId }
     val effectiveBusiness = profile?.effectiveBusinessName.orEmpty().ifBlank { settings.payeeName.ifBlank { "PayLite" } }
@@ -181,7 +181,7 @@ fun HomeScreen(
     }
 
     val apiHint = profile?.apiKeyPreview.orEmpty().ifBlank { settings.apiKeyHint }
-    val activeOnlineSnippet = remember(homeMode, onlineMultiPrice, effectiveUpi, effectiveBusiness, apiHint, multiPrices.toList(), parsedPaise) {
+    val activeOnlineSnippet = remember(homeMode, onlineMultiPrice, effectiveUpi, effectiveBusiness, apiHint, multiPrices.toList(), parsedPaise, profile?.brandColorHex) {
         when (homeMode) {
             HomeMode.STORE -> "" // Strictly NO website/code snippets for Store mode!
             HomeMode.APP -> {
@@ -193,11 +193,13 @@ fun HomeScreen(
                 }
             }
             HomeMode.WEBSITE -> {
-                if (onlineMultiPrice) {
-                    PayLiteEngine.buildDynamicMultiPricePayJsSnippet(effectiveBusiness, apiHint, multiPrices.toList())
-                } else {
-                    PayLiteEngine.buildGatewayPayJsSnippet(effectiveBusiness, apiHint, parsedPaise ?: 20000L, "ord_server_token")
-                }
+                // Zero-API Razorpay-style popup works on Netlify/HTML/WordPress with NO server required!
+                PayLiteEngine.buildZeroApiRazorpayWebsiteSnippet(
+                    upiId = effectiveUpi,
+                    businessName = effectiveBusiness,
+                    brandColorHex = profile?.brandColorHex ?: "#009B5A",
+                    samplePricesRupees = if (onlineMultiPrice) multiPrices.toList() else listOf((parsedPaise ?: 20000L) / 100L)
+                )
             }
         }
     }
@@ -596,8 +598,8 @@ fun HomeScreen(
                                 ) {
                                     OutlinedTextField(
                                         value = newPriceInput,
-                                        onValueChange = { newPriceInput = it.filter(Char::isDigit).take(6) },
-                                        label = { Text("Add price (₹)") },
+                                        onValueChange = { newPriceInput = it.filter(Char::isDigit).take(10) },
+                                        label = { Text("Add price (₹1 – ₹100Cr)") },
                                         singleLine = true,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                         shape = RoundedCornerShape(12.dp),
@@ -605,15 +607,15 @@ fun HomeScreen(
                                     )
                                     Button(
                                         onClick = {
-                                            val v = newPriceInput.toIntOrNull()
-                                            if (v != null && v in 1..1_000_000 && !multiPrices.contains(v)) {
+                                            val v = newPriceInput.toLongOrNull()
+                                            if (v != null && v in 1L..PayLiteEngine.MAX_AMOUNT_RUPEES && !multiPrices.contains(v)) {
                                                 multiPrices.add(v)
                                                 amountInput = v.toString()
                                                 newPriceInput = ""
                                                 onToast("Added ₹$v to ${homeMode.label} price list")
                                             }
                                         },
-                                        enabled = (newPriceInput.toIntOrNull() ?: 0) >= 1,
+                                        enabled = (newPriceInput.toLongOrNull() ?: 0L) in 1L..PayLiteEngine.MAX_AMOUNT_RUPEES,
                                         colors = ButtonDefaults.buttonColors(containerColor = DeepEmerald),
                                         shape = RoundedCornerShape(12.dp),
                                         modifier = Modifier.height(52.dp).testTag("add_custom_price_btn")
@@ -690,7 +692,11 @@ fun HomeScreen(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
-                                                "${homeMode.label} ${if (onlineMultiPrice) "Multi-Price" else "Single-Price"} Code",
+                                                if (homeMode == HomeMode.WEBSITE) {
+                                                    "Zero-API Razorpay Popup (Paste before </body>)"
+                                                } else {
+                                                    "${homeMode.label} ${if (onlineMultiPrice) "Multi-Price" else "Single-Price"} Code"
+                                                },
                                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
                                             )
                                             TextButton(
@@ -704,10 +710,19 @@ fun HomeScreen(
                                                 Text("Copy")
                                             }
                                         }
+                                        if (homeMode == HomeMode.WEBSITE) {
+                                            Text(
+                                                "No API key & no backend server needed. Works immediately on Netlify, HTML, WordPress & React for any ₹1–₹1,00,00,00,000 button.",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = OnMintContainer
+                                            )
+                                        }
                                         Text(
                                             text = activeOnlineSnippet,
                                             style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMono),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 18,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
@@ -924,10 +939,21 @@ private fun AmountInputAndPresets(
     isError: Boolean,
     presets: List<String>,
 ) {
+    val parsedPaise = PayLiteEngine.parseRupeesToPaise(amountInput)
     OutlinedTextField(
         value = amountInput,
-        onValueChange = { raw -> onAmountChange(raw.filter { it.isDigit() || it == '.' }.take(9)) },
-        label = { Text("Exact Amount (₹)") },
+        onValueChange = { raw -> onAmountChange(raw.filter { it.isDigit() || it == '.' }.take(13)) },
+        label = { Text("Exact Amount (₹1 – ₹1,00,00,00,000)") },
+        supportingText = {
+            if (isError) {
+                Text("Enter ₹1 to ₹1,00,00,00,000 (1 Billion)")
+            } else if (parsedPaise != null && parsedPaise > PayLiteEngine.UPI_BANK_LIMIT_PAISE) {
+                Text(
+                    "Bank/NPCI UPI apps usually limit a single transfer to ₹1,00,000.",
+                    color = OnAmberContainer
+                )
+            }
+        },
         prefix = {
             Text(
                 "₹ ",

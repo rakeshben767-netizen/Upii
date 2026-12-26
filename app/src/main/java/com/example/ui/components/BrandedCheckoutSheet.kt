@@ -54,13 +54,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.BankConfig
 import com.example.data.PaymentSession
@@ -71,6 +74,7 @@ import com.example.domain.PayLiteEngine
 import com.example.domain.QrCodeGenerator
 import com.example.ui.screens.parseBrandColorSafe
 import com.example.ui.theme.AmberContainer
+import com.example.ui.theme.DeepEmerald
 import com.example.ui.theme.ErrorContainer
 import com.example.ui.theme.ErrorCrimson
 import com.example.ui.theme.JetBrainsMono
@@ -143,56 +147,93 @@ fun BrandedCheckoutSheet(
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Branded Header
-            Surface(
-                color = brandColor,
-                shape = MaterialTheme.shapes.large,
-                modifier = Modifier.fillMaxWidth()
+            // Razorpay-style Branded Gradient Header
+            val merchantInitials = remember(businessName) {
+                businessName.split(" ").filter { it.isNotBlank() }.take(2)
+                    .joinToString("") { it.first().uppercase() }.ifBlank { "PL" }
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Brush.linearGradient(listOf(DeepEmerald, brandColor)))
+                    .padding(16.dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(46.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color.White.copy(alpha = 0.2f))
+                    ) {
+                        Text(
+                            merchantInitials,
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                            color = Color.White
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             businessName,
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = Color.White
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             "${session.productTitle} • ${session.orderId}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.85f)
+                            color = Color.White.copy(alpha = 0.85f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                    }
-                    Surface(
-                        color = Color.White.copy(alpha = 0.16f),
-                        shape = RoundedCornerShape(999.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        Surface(
+                            color = Color.White.copy(alpha = 0.18f),
+                            shape = RoundedCornerShape(999.dp)
                         ) {
-                            Icon(Icons.Outlined.AccessTime, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
                             Text(
-                                PayLiteEngine.formatCountdown(remainingMs),
-                                style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold),
-                                color = Color.White
+                                "0% Fee • Direct UPI",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                             )
                         }
                     }
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Outlined.Close, contentDescription = "Close checkout", tint = Color.White)
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        IconButton(onClick = onDismiss) {
+                            Icon(Icons.Outlined.Close, contentDescription = "Close checkout", tint = Color.White)
+                        }
+                        Surface(
+                            color = Color.White.copy(alpha = 0.16f),
+                            shape = RoundedCornerShape(999.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(Icons.Outlined.AccessTime, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
+                                Text(
+                                    PayLiteEngine.formatCountdown(remainingMs),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold),
+                                    color = Color.White
+                                )
+                            }
+                        }
                     }
                 }
             }
 
-            // Exact Unique-Paise Amount Banner
+            // Razorpay-style Payable Amount Banner
             Surface(
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                shape = MaterialTheme.shapes.large,
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -200,7 +241,7 @@ fun BrandedCheckoutSheet(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        if (session.uniquePaiseOffset > 0L) "Pay exact amount for bank matching" else "Pay exact amount directly via UPI",
+                        if (session.uniquePaiseOffset > 0L) "Pay exact amount for bank matching" else "Payable Amount (Direct UPI)",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -209,9 +250,9 @@ fun BrandedCheckoutSheet(
                         PayLiteEngine.formatInr(session.amountPaise, includeDecimals = session.uniquePaiseOffset > 0L),
                         style = MaterialTheme.typography.headlineLarge.copy(
                             fontFamily = JetBrainsMono,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.ExtraBold
                         ),
-                        color = brandColor,
+                        color = DeepEmerald,
                         modifier = Modifier.testTag("checkout_exact_amount_text")
                     )
                     if (session.uniquePaiseOffset > 0L) {
@@ -221,6 +262,18 @@ fun BrandedCheckoutSheet(
                             style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMono),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                    if (session.amountPaise > PayLiteEngine.UPI_BANK_LIMIT_PAISE) {
+                        Spacer(Modifier.height(6.dp))
+                        Surface(color = AmberContainer, shape = RoundedCornerShape(10.dp)) {
+                            Text(
+                                "Note: Bank/NPCI UPI apps typically limit a single transfer to ₹1,00,000.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = OnAmberContainer,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(

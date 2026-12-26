@@ -24,6 +24,10 @@ class PayLiteEngineTest {
         assertEquals(59900L, PayLiteEngine.parseRupeesToPaise("599"))
         assertEquals(49950L, PayLiteEngine.parseRupeesToPaise("₹499.50"))
         assertEquals(10000000L, PayLiteEngine.parseRupeesToPaise("1,00,000.00"))
+        assertEquals(100_000_000_000L, PayLiteEngine.parseRupeesToPaise("1000000000"))
+        assertEquals(100_000_000_000L, PayLiteEngine.parseRupeesToPaise("₹1,00,00,00,000.00"))
+        assertNull(PayLiteEngine.parseRupeesToPaise("1000000000.01"))
+        assertNull(PayLiteEngine.parseRupeesToPaise("99999999999999"))
         assertNull(PayLiteEngine.parseRupeesToPaise("0"))
         assertNull(PayLiteEngine.parseRupeesToPaise("-50"))
         assertEquals("499.50", PayLiteEngine.formatAmountPlain(49950L))
@@ -312,13 +316,29 @@ class PayLiteEngineTest {
         assertFalse("Open QR must omit am= parameter", openUri.contains("&am="))
         assertTrue(openUri.contains("cu=INR"))
 
-        val prices = listOf(250, 376, 600, 449, 299)
+        val prices = listOf(250L, 473L, 600L, 449L, 299L)
         val payJs = PayLiteEngine.buildDynamicMultiPricePayJsSnippet("Shop", "pl_live_key", prices)
         val kotlinCode = PayLiteEngine.buildDynamicAndroidAppSnippet("shop@okicici", "Shop", "pl_live_key", prices)
         prices.forEach { p ->
-            assertTrue("Missing ₹$p in pay.js", payJs.contains("${p}00"))
-            assertTrue("Missing ₹$p in Kotlin", kotlinCode.contains("${p}00L"))
+            assertTrue("Missing ₹$p in pay.js", payJs.contains("${p * 100L}"))
+            assertTrue("Missing ₹$p in Kotlin", kotlinCode.contains("${p * 100L}L"))
         }
+
+        val zeroApi = PayLiteEngine.buildZeroApiRazorpayWebsiteSnippet(
+            upiId = "shop@okaxis",
+            businessName = "Watch Rewards PDF Store",
+            brandColorHex = "#009B5A",
+            samplePricesRupees = prices
+        )
+        assertFalse("Zero-API popup must never reference placeholder server", zeroApi.contains("YOUR-PAYLITE-SERVER"))
+        assertTrue(zeroApi.contains("shop@okaxis"))
+        assertTrue(zeroApi.contains("Watch Rewards PDF Store"))
+        assertTrue(zeroApi.contains("window.PayLite"))
+        assertTrue(zeroApi.contains("upi://pay?pa="))
+        assertTrue(zeroApi.contains("GPay"))
+        assertTrue(zeroApi.contains("PhonePe"))
+        assertTrue(zeroApi.contains("Paytm"))
+        assertTrue(zeroApi.contains("1000000000"))
 
         assertEquals("Settings", AppStrings.forCode("en").navMore)
         assertEquals("सेटिंग्स", AppStrings.forCode("hi").navMore)

@@ -98,9 +98,9 @@ service cloud.firestore {
       return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
              data.orderId is string && data.orderId.size() >= 1 && data.orderId.size() <= 120 &&
              data.productTitle is string && data.productTitle.size() >= 1 && data.productTitle.size() <= 140 &&
-             (!('baseAmountPaise' in data) || (data.baseAmountPaise is int && data.baseAmountPaise >= 0 && data.baseAmountPaise <= 100000000)) &&
+             (!('baseAmountPaise' in data) || (data.baseAmountPaise is int && data.baseAmountPaise >= 0 && data.baseAmountPaise <= 100000000000)) &&
              (!('uniquePaiseOffset' in data) || (data.uniquePaiseOffset is int && data.uniquePaiseOffset >= 0 && data.uniquePaiseOffset <= 99)) &&
-             data.amountPaise is int && data.amountPaise >= 100 && data.amountPaise <= 100000099 &&
+             data.amountPaise is int && data.amountPaise >= 100 && data.amountPaise <= 100000000099 &&
              isValidUpi(data.merchantUpiId) &&
              data.payeeName is string && data.payeeName.size() >= 1 && data.payeeName.size() <= 120 &&
              data.mode in ['UPI', 'COD'] &&
@@ -131,7 +131,7 @@ service cloud.firestore {
       return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
              data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
              data.kind in ['SESSION', 'LINK', 'SUBSCRIPTION'] &&
-             data.amountPaise is int && data.amountPaise >= 100 && data.amountPaise <= 100000000 &&
+             data.amountPaise is int && data.amountPaise >= 100 && data.amountPaise <= 100000000000 &&
              isRecentTimestamp(data.createdAt);
     }
 
@@ -139,7 +139,7 @@ service cloud.firestore {
       return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
              isValidUpi(data.upiId) &&
              data.payeeName is string && data.payeeName.size() >= 1 && data.payeeName.size() <= 120 &&
-             data.amountPaise is int && data.amountPaise >= 100 && data.amountPaise <= 100000000 &&
+             data.amountPaise is int && data.amountPaise >= 100 && data.amountPaise <= 100000000000 &&
              (!('note' in data) || (data.note is string && data.note.size() <= 180)) &&
              data.expiryEpochMs is int && data.expiryEpochMs >= 0 &&
              data.creatorStatus in ['PENDING', 'COMPLETED', 'FAILED'] &&

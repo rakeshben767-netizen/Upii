@@ -355,7 +355,7 @@ class PayLiteViewModel(
         }
         val paise = PayLiteEngine.parseRupeesToPaise(amountRupees)
         if (paise == null) {
-            emitToast("Enter a valid INR amount (₹1 – ₹10,00,000)")
+            emitToast("Enter a valid INR amount (₹1 – ₹1,00,00,00,000)")
             return
         }
         val merchantUpi = profile.upiId.trim()
@@ -554,7 +554,7 @@ class PayLiteViewModel(
     ) {
         val paise = PayLiteEngine.parseRupeesToPaise(amountRupees)
         if (paise == null) {
-            emitToast("Enter a valid INR amount (₹1 – ₹10,00,000)")
+            emitToast("Enter a valid INR amount (₹1 – ₹1,00,00,00,000)")
             return
         }
         viewModelScope.launch {

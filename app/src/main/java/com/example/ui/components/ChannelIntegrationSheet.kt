@@ -87,13 +87,13 @@ enum class LinkChannel(
     ),
     ONLINE_WEBSITE(
         label = "Website",
-        badge = "Web / E-commerce",
+        badge = "Web / Netlify / E-commerce",
         icon = Icons.Outlined.Language,
-        summary = "Single fixed price OR dynamic multi-price (₹250, ₹376, ₹600, ₹449, ₹299...).",
+        summary = "Zero-API Razorpay-style popup for ANY price ₹1 – ₹1,00,00,00,000.",
         deliverables = listOf(
-            "Dynamic /pay.js multi-price checkout buttons",
-            "Hosted <iframe> embed widget (dynamic amountPaise)",
-            "Backend Order API (cURL) + HMAC webhook verifier",
+            "Instant Zero-API Razorpay-style popup (no server or API key needed)",
+            "Auto-hooks Buy ₹473 / ₹694 / multi-product buttons on Netlify & HTML",
+            "Optional server-mode /pay.js, <iframe>, cURL & HMAC webhook code",
         )
     )
 }
@@ -168,7 +168,7 @@ fun ChannelIntegrationDialog(
     initialChannel: LinkChannel,
     onDismiss: () -> Unit,
     onToast: (String) -> Unit,
-    samplePricesRupees: List<Int> = listOf(250, 376, 600, 449, 299),
+    samplePricesRupees: List<Long> = listOf(250L, 473L, 600L, 449L, 299L),
 ) {
     val context = LocalContext.current
     var channel by remember(link.id, initialChannel) { mutableStateOf(initialChannel) }
@@ -218,6 +218,14 @@ fun ChannelIntegrationDialog(
         } else {
             PayLiteEngine.buildEmbedIframeSnippet(link.id)
         }
+    }
+    val zeroApiPopupSnippet = remember(link.id, profile?.brandColorHex, samplePricesRupees) {
+        PayLiteEngine.buildZeroApiRazorpayWebsiteSnippet(
+            upiId = link.upiId,
+            businessName = link.payeeName,
+            brandColorHex = profile?.brandColorHex ?: "#009B5A",
+            samplePricesRupees = if (multiPriceMode) samplePricesRupees else listOf((link.amountPaise / 100L).coerceAtLeast(1L))
+        )
     }
     val payJsSnippet = remember(link.id, apiKeyHint, multiPriceMode, samplePricesRupees) {
         if (multiPriceMode) {
@@ -401,33 +409,40 @@ fun ChannelIntegrationDialog(
 
                     LinkChannel.ONLINE_WEBSITE -> {
                         SetupStepsCard(
-                            title = if (multiPriceMode) "Dynamic Multi-Price Website Setup" else "Single-Price Website Setup",
+                            title = "Netlify / Website 2-Step Setup (Zero API)",
                             steps = listOf(
-                                if (multiPriceMode) "One /pay.js script handles ALL your product prices (₹250, ₹376, ₹600, ₹449, ₹299, or 100+ items)."
-                                else "Embed this fixed ₹${PayLiteEngine.formatAmountPlain(link.amountPaise)} checkout widget or /pay.js button.",
-                                "Create locked orders on your backend server using the API cURL format below.",
-                                "Verify X-PayLite-Signature HMAC-SHA256 on every webhook callback before shipping.",
-                                "Replace YOUR-PAYLITE-SERVER with your deployed backend URL."
+                                "Remove any old <script src=\"https://YOUR-PAYLITE-SERVER/pay.js\"> line that caused 'Payment system load nahi hua'.",
+                                "Paste the Zero-API Razorpay-style <script> below ONCE right before </body> in your HTML.",
+                                "Clicking ANY Buy ₹473 / Pay ₹694 button (₹1 – ₹1,00,00,00,000) opens the QR + GPay/PhonePe/Paytm modal instantly!",
+                                "Bank/NPCI UPI apps usually limit a single transfer to ₹1,00,000. Verify credit in your bank app before delivering."
                             )
                         )
                         CopyableCodeCard(
-                            title = if (multiPriceMode) "1. Dynamic Multi-Price /pay.js Script" else "1. Fixed /pay.js Modal Button",
+                            title = "1. Zero-API Razorpay Popup (Recommended — Works Now)",
+                            code = zeroApiPopupSnippet,
+                            onCopy = {
+                                ShareHelper.copyText(context, "PayLite Zero-API Popup", zeroApiPopupSnippet)
+                                onToast("Zero-API Razorpay popup script copied!")
+                            }
+                        )
+                        CopyableCodeCard(
+                            title = "Optional Server Mode: /pay.js (needs own backend)",
                             code = payJsSnippet,
                             onCopy = {
                                 ShareHelper.copyText(context, "pay.js Snippet", payJsSnippet)
-                                onToast("pay.js snippet copied")
+                                onToast("Optional pay.js snippet copied")
                             }
                         )
                         CopyableCodeCard(
-                            title = if (multiPriceMode) "2. Dynamic <iframe> Widget" else "2. Embed <iframe> Widget",
+                            title = "Optional Server Mode: <iframe> Widget",
                             code = iframeSnippet,
                             onCopy = {
                                 ShareHelper.copyText(context, "Embed Iframe Snippet", iframeSnippet)
-                                onToast("Iframe snippet copied")
+                                onToast("Optional iframe snippet copied")
                             }
                         )
                         CopyableCodeCard(
-                            title = "3. Backend Order API (cURL)",
+                            title = "Optional Server Mode: Order API (cURL)",
                             code = curlSnippet,
                             onCopy = {
                                 ShareHelper.copyText(context, "API cURL Snippet", curlSnippet)
@@ -435,7 +450,7 @@ fun ChannelIntegrationDialog(
                             }
                         )
                         CopyableCodeCard(
-                            title = "4. Webhook HMAC-SHA256 Check",
+                            title = "Optional Server Mode: Webhook HMAC Check",
                             code = webhookSnippet,
                             onCopy = {
                                 ShareHelper.copyText(context, "Webhook Verify Snippet", webhookSnippet)
