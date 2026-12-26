@@ -435,20 +435,27 @@ fun MoreScreen(
                 }
             }
 
-            // Website & App Integration (API Key, /pay.js, iframe, HMAC Webhooks)
+            // Website & App Integration (Dynamic Multi-Price: API Key, /pay.js, iframe, Kotlin, HMAC Webhooks)
             item {
                 val apiHint = profile?.apiKeyPreview.orEmpty().ifBlank { settings.apiKeyHint }
                 val whHint = profile?.webhookSecretPreview.orEmpty().ifBlank { settings.webhookSecretHint }
-                val latestLinkId = links.firstOrNull()?.id ?: "YOUR_LINK_ID"
+                val samplePrices = remember { listOf(250, 376, 600, 449, 299) }
                 val payJsSnippet = remember(profile?.effectiveBusinessName, apiHint) {
-                    PayLiteEngine.buildGatewayPayJsSnippet(
+                    PayLiteEngine.buildDynamicMultiPricePayJsSnippet(
                         businessName = profile?.effectiveBusinessName ?: "PayLite",
                         apiKeyHint = apiHint,
-                        amountPaise = 26700L,
-                        orderToken = "ord_server_token"
+                        samplePricesRupees = samplePrices
                     )
                 }
-                val iframeSnippet = remember(latestLinkId) { PayLiteEngine.buildEmbedIframeSnippet(latestLinkId) }
+                val iframeSnippet = remember { PayLiteEngine.buildDynamicMultiPriceIframeSnippet(samplePrices) }
+                val androidSnippet = remember(profile?.upiId, profile?.effectiveBusinessName, apiHint) {
+                    PayLiteEngine.buildDynamicAndroidAppSnippet(
+                        upiId = profile?.upiId.orEmpty().ifBlank { settings.upiId },
+                        businessName = profile?.effectiveBusinessName ?: "PayLite",
+                        apiKeyHint = apiHint,
+                        samplePricesRupees = samplePrices
+                    )
+                }
                 val webhookSnippet = remember(whHint) { PayLiteEngine.buildWebhookVerifySnippet(whHint) }
 
                 Card(
@@ -464,26 +471,30 @@ fun MoreScreen(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Icon(Icons.Outlined.Code, contentDescription = null, tint = EmeraldPrimary)
-                                Text("Website & App Code", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                                Text("Dynamic Web & App Code", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
                             }
                             TextButton(onClick = { showIntegrationSnippets = !showIntegrationSnippets }) {
                                 Text(if (showIntegrationSnippets) "Hide" else "View")
                             }
                         }
                         Text(
-                            "API key: $apiHint • Signed webhooks (HMAC-SHA256) saved before sending with retries.",
+                            "One integration handles ANY product price (₹250, ₹376, ₹600, ₹449, ₹299...). API: $apiHint",
                             style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMono),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         AnimatedVisibility(visible = showIntegrationSnippets) {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                SnippetBox(title = "/pay.js Modal", code = payJsSnippet) {
-                                    ShareHelper.copyText(context, "pay.js", payJsSnippet)
-                                    onToast("pay.js snippet copied")
+                                SnippetBox(title = "Website: Dynamic /pay.js Multi-Price", code = payJsSnippet) {
+                                    ShareHelper.copyText(context, "Dynamic pay.js", payJsSnippet)
+                                    onToast("Dynamic pay.js snippet copied")
                                 }
-                                SnippetBox(title = "<iframe> Widget", code = iframeSnippet) {
-                                    ShareHelper.copyText(context, "iframe", iframeSnippet)
-                                    onToast("iframe widget copied")
+                                SnippetBox(title = "Website: Dynamic <iframe> Widget", code = iframeSnippet) {
+                                    ShareHelper.copyText(context, "Dynamic iframe", iframeSnippet)
+                                    onToast("Dynamic iframe snippet copied")
+                                }
+                                SnippetBox(title = "App: Dynamic Kotlin Multi-Price", code = androidSnippet) {
+                                    ShareHelper.copyText(context, "Android Kotlin", androidSnippet)
+                                    onToast("Kotlin multi-price snippet copied")
                                 }
                                 SnippetBox(title = "Webhook HMAC Verify (Node.js)", code = webhookSnippet) {
                                     ShareHelper.copyText(context, "Webhook Verify", webhookSnippet)

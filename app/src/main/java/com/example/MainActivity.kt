@@ -13,10 +13,10 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -59,6 +59,7 @@ import com.example.auth.signOutUser
 import com.example.data.MerchantSettings
 import com.example.data.OWNER_EMAIL
 import com.example.data.PayLiteRepository
+import com.example.data.PlanStatus
 import com.example.data.SessionState
 import com.example.data.UiState
 import com.example.domain.AppStrings
@@ -67,6 +68,7 @@ import com.example.ui.PayLiteViewModel
 import com.example.ui.components.BrandedCheckoutSheet
 import com.example.ui.components.ErrorStateView
 import com.example.ui.components.LoadingStateView
+import com.example.ui.components.SubscriptionLaunchDialog
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LinksScreen
@@ -209,10 +211,23 @@ private fun PayLiteAppShell(
     val sessions = (sessionsState as? UiState.Success)?.data.orEmpty()
     val links = (linksState as? UiState.Success)?.data.orEmpty()
 
+    // App-launch subscription popup (shown once per session for non-active/non-owner users)
+    var hasShownLaunchSub by remember { mutableStateOf(false) }
+    var showSubscriptionDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(profile?.userId, profile?.planStatus) {
+        if (!hasShownLaunchSub && profile != null) {
+            hasShownLaunchSub = true
+            val isActive = profile.isOwner || profile.parsedPlanStatus == PlanStatus.ACTIVE
+            if (!isActive) {
+                showSubscriptionDialog = true
+            }
+        }
+    }
+
     val navItems = listOf(
         Triple(AppTab.HOME, copy.navHome, Pair(Icons.Rounded.Home, Icons.Outlined.Home)),
         Triple(AppTab.LINKS, copy.navLinks, Pair(Icons.Rounded.Link, Icons.Outlined.Link)),
-        Triple(AppTab.MORE, copy.navMore, Pair(Icons.Rounded.MoreHoriz, Icons.Outlined.MoreHoriz)),
+        Triple(AppTab.MORE, copy.navMore, Pair(Icons.Rounded.Settings, Icons.Outlined.Settings)),
     )
 
     CompositionLocalProvider(LocalLayoutDirection provides direction) {
@@ -298,6 +313,7 @@ private fun PayLiteAppShell(
                                 },
                                 onOpenSession = { vm.openCheckoutSheetFor(it) },
                                 onOpenSetupWizard = { vm.openSetupWizard(true) },
+                                onOpenSubscriptionPopup = { showSubscriptionDialog = true },
                                 onGoToLinks = { vm.selectTab(AppTab.LINKS) },
                                 onToast = { vm.emitToast(it) }
                             )
@@ -382,6 +398,17 @@ private fun PayLiteAppShell(
                     onSubmitUtr = { utr -> vm.submitPaidClaim(sheetSession, utr) },
                     onApprove = { vm.adminSetOrderState(sheetSession, SessionState.PAID) },
                     onReject = { vm.adminSetOrderState(sheetSession, SessionState.FAILED) },
+                    onToast = { vm.emitToast(it) }
+                )
+            }
+
+            // App-Launch Subscription Modal (₹499/year PRO)
+            if (showSubscriptionDialog) {
+                SubscriptionLaunchDialog(
+                    profile = profile,
+                    settings = settings,
+                    onDismiss = { showSubscriptionDialog = false },
+                    onSubmitUtr = { utr -> vm.submitSubscription(utr) },
                     onToast = { vm.emitToast(it) }
                 )
             }

@@ -304,4 +304,23 @@ class PayLiteEngineTest {
             }
         }
     }
+
+    @Test
+    fun `open store QR omits am param and dynamic multi-price snippets include all prices`() {
+        val openUri = PayLiteEngine.buildOpenUpiQrLink("shop@okicici", "My Shop", "Counter")
+        assertTrue(openUri.startsWith("upi://pay?pa="))
+        assertFalse("Open QR must omit am= parameter", openUri.contains("&am="))
+        assertTrue(openUri.contains("cu=INR"))
+
+        val prices = listOf(250, 376, 600, 449, 299)
+        val payJs = PayLiteEngine.buildDynamicMultiPricePayJsSnippet("Shop", "pl_live_key", prices)
+        val kotlinCode = PayLiteEngine.buildDynamicAndroidAppSnippet("shop@okicici", "Shop", "pl_live_key", prices)
+        prices.forEach { p ->
+            assertTrue("Missing ₹$p in pay.js", payJs.contains("${p}00"))
+            assertTrue("Missing ₹$p in Kotlin", kotlinCode.contains("${p}00L"))
+        }
+
+        assertEquals("Settings", AppStrings.forCode("en").navMore)
+        assertEquals("सेटिंग्स", AppStrings.forCode("hi").navMore)
+    }
 }

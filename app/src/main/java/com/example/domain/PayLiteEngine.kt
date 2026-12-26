@@ -147,6 +147,21 @@ object PayLiteEngine {
         return "upi://pay?pa=$encPa&pn=$encPn&am=$am&cu=INR&tn=$encTn"
     }
 
+    /**
+     * Builds an Open / Random Amount UPI QR URI (omits `am=` parameter so the customer
+     * enters any custom amount inside PhonePe, GPay, Paytm, or any UPI app).
+     */
+    fun buildOpenUpiQrLink(
+        upiId: String,
+        payeeName: String,
+        note: String = "",
+    ): String {
+        val encPa = URLEncoder.encode(upiId.trim(), StandardCharsets.UTF_8.name())
+        val encPn = URLEncoder.encode(payeeName.trim().take(60), StandardCharsets.UTF_8.name())
+        val tnPart = if (note.isNotBlank()) "&tn=${URLEncoder.encode(note.trim().take(50), StandardCharsets.UTF_8.name())}" else ""
+        return "upi://pay?pa=$encPa&pn=$encPn&cu=INR$tnPart"
+    }
+
     fun formatCountdown(remainingMs: Long): String {
         val totalSec = (remainingMs.coerceAtLeast(0L) / 1000L)
         val mins = totalSec / 60L
@@ -568,6 +583,85 @@ try {
 }
 // IMPORTANT: Never mark PAID on client button tap alone.
 // Verify bank credit / signed webhook on your server."""
+    }
+
+    fun buildDynamicAndroidAppSnippet(
+        upiId: String,
+        businessName: String,
+        apiKeyHint: String,
+        samplePricesRupees: List<Int> = listOf(250, 376, 600, 449, 299),
+    ): String {
+        val safeName = businessName.ifBlank { "My App" }.replace("\"", "'")
+        val calls = samplePricesRupees.take(5).joinToString("\n") { p ->
+            """// Product ₹$p -> launchPayLiteUpi(context, ${p}00L, "ORD-$p", "Item ₹$p")"""
+        }
+        return """// Android (Kotlin) — Dynamic Multi-Price UPI Launcher ($safeName)
+// Works for ANY product price (250, 376, 600, 449, 299, or any amount!)
+// Keep API key ($apiKeyHint) on your backend server ONLY.
+fun launchPayLiteUpi(
+    context: android.content.Context,
+    amountPaise: Long,
+    orderId: String,
+    note: String
+) {
+    val am = "%.2f".format(java.util.Locale.US, amountPaise / 100.0)
+    val pn = java.net.URLEncoder.encode("$safeName", "UTF-8")
+    val pa = java.net.URLEncoder.encode("${upiId.trim()}", "UTF-8")
+    val tn = java.net.URLEncoder.encode("${'$'}orderId ${'$'}note".trim(), "UTF-8")
+    val uri = android.net.Uri.parse("upi://pay?pa=${'$'}pa&pn=${'$'}pn&am=${'$'}am&cu=INR&tn=${'$'}tn")
+    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
+    try {
+        context.startActivity(android.content.Intent.createChooser(intent, "Pay with UPI"))
+    } catch (_: android.content.ActivityNotFoundException) {
+        // Fallback: show QR code & Copy UPI ID
+    }
+}
+$calls"""
+    }
+
+    fun buildDynamicMultiPricePayJsSnippet(
+        businessName: String,
+        apiKeyHint: String,
+        samplePricesRupees: List<Int> = listOf(250, 376, 600, 449, 299),
+    ): String {
+        val safeName = businessName.ifBlank { "My Website" }.replace("\"", "'")
+        val buttons = samplePricesRupees.joinToString("\n") { p ->
+            """<button class="paylite-btn" data-amount-paise="${p}00" data-order-id="ORD-$p">Buy ₹$p</button>"""
+        }
+        return """<!-- Dynamic Multi-Price Website Checkout ($safeName) -->
+<!-- One script handles ANY number of product prices automatically! -->
+<script src="https://YOUR-PAYLITE-SERVER/pay.js"
+  data-key="$apiKeyHint"
+  data-business="$safeName">
+</script>
+
+$buttons
+
+<script>
+  document.querySelectorAll('.paylite-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      // Backend should create & return the locked orderToken for security
+      PayLite.open({
+        amountPaise: Number(btn.dataset.amountPaise),
+        orderId: btn.dataset.orderId
+      });
+    });
+  });
+</script>"""
+    }
+
+    fun buildDynamicMultiPriceIframeSnippet(
+        samplePricesRupees: List<Int> = listOf(250, 376, 600, 449, 299),
+    ): String {
+        val first = samplePricesRupees.firstOrNull() ?: 250
+        return """<!-- Replace amountPaise dynamically for each product (${samplePricesRupees.joinToString(", ") { "₹$it" }}) -->
+<iframe
+  src="https://YOUR-PAYLITE-SERVER/embed?amountPaise=${first}00&orderId=ORD-$first"
+  width="360" height="520"
+  style="border:0;border-radius:18px"
+  allow="payment"
+  title="PayLite Dynamic Checkout">
+</iframe>"""
     }
 
     fun buildWebsiteApiCurlSnippet(

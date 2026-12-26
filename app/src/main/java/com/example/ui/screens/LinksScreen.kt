@@ -266,7 +266,7 @@ fun LinksScreen(
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(if (canCreate) copy.createLink else "Limit Reached — Open More (₹499/yr)", fontWeight = FontWeight.Bold)
+                    Text(if (canCreate) copy.createLink else "Limit Reached — Open Settings (₹499/yr)", fontWeight = FontWeight.Bold)
                 }
             }
 

@@ -54,7 +54,7 @@ object AppStrings {
     private val EN = LocalizedCopy(
         navHome = "Home",
         navLinks = "Links",
-        navMore = "More",
+        navMore = "Settings",
         payWithUpi = "Pay with UPI App",
         payNow = "Pay now",
         iHavePaid = "I have paid",
@@ -81,7 +81,7 @@ object AppStrings {
     private val HI = LocalizedCopy(
         navHome = "होम",
         navLinks = "लिंक्स",
-        navMore = "अधिक",
+        navMore = "सेटिंग्स",
         payWithUpi = "UPI ऐप से भुगतान करें",
         payNow = "अभी भुगतान करें",
         iHavePaid = "मैंने भुगतान कर दिया",
@@ -108,7 +108,7 @@ object AppStrings {
     private val UR = EN.copy(
         navHome = "ہوم",
         navLinks = "لنکس",
-        navMore = "مزید",
+        navMore = "سیٹنگز",
         payWithUpi = "UPI ایپ سے ادائیگی کریں",
         payNow = "ابھی ادا کریں",
         iHavePaid = "میں نے ادائیگی کر دی ہے",
@@ -123,7 +123,7 @@ object AppStrings {
     )
 
     private val BN = EN.copy(
-        navHome = "হোম", navLinks = "লিংক", navMore = "আরও",
+        navHome = "হোম", navLinks = "লিংক", navMore = "সেটিংস",
         payWithUpi = "UPI অ্যাপ দিয়ে পেমেন্ট করুন", payNow = "এখনই পে করুন", iHavePaid = "আমি পেমেন্ট করেছি",
         copyUpiId = "UPI ID কপি করুন", copyAmount = "টাকার পরিমাণ কপি করুন", createLink = "লিংক তৈরি করুন",
         verifyPayeeNote = "পেমেন্টের আগে UPI অ্যাপে প্রাপকের নাম যাচাই করুন।",
@@ -132,7 +132,7 @@ object AppStrings {
     )
 
     private val TE = EN.copy(
-        navHome = "హోమ్", navLinks = "లింక్‌లు", navMore = "మరిన్ని",
+        navHome = "హోమ్", navLinks = "లింక్‌లు", navMore = "సెట్టింగ్స్",
         payWithUpi = "UPI యాప్‌తో చెల్లించండి", payNow = "ఇప్పుడే చెల్లించండి", iHavePaid = "నేను చెల్లించాను",
         copyUpiId = "UPI ID కాపీ చేయండి", copyAmount = "మొత్తం కాపీ చేయండి", createLink = "లింక్ సృష్టించండి",
         verifyPayeeNote = "చెల్లించే ముందు UPI యాప్‌లో పేరు సరిచూడండి.",
@@ -140,7 +140,7 @@ object AppStrings {
     )
 
     private val MR = EN.copy(
-        navHome = "होम", navLinks = "लिंक्स", navMore = "अधिक",
+        navHome = "होम", navLinks = "लिंक्स", navMore = "सेटिंग्ज",
         payWithUpi = "UPI अ‍ॅपने पैसे द्या", payNow = "आत्ता भरा", iHavePaid = "मी पेमेंट केले आहे",
         copyUpiId = "UPI ID कॉपी करा", copyAmount = "रक्कम कॉपी करा", createLink = "लिंक तयार करा",
         verifyPayeeNote = "पैसे देण्यापूर्वी UPI अ‍ॅपमध्ये नाव तपासा.",
@@ -148,7 +148,7 @@ object AppStrings {
     )
 
     private val TA = EN.copy(
-        navHome = "முகப்பு", navLinks = "இணைப்புகள்", navMore = "மேலும்",
+        navHome = "முகப்பு", navLinks = "இணைப்புகள்", navMore = "அமைப்புகள்",
         payWithUpi = "UPI செயலி மூலம் செலுத்தவும்", payNow = "இப்போதே செலுத்தவும்", iHavePaid = "நான் செலுத்திவிட்டேன்",
         copyUpiId = "UPI ID நகலெடுக்கவும்", copyAmount = "தொகையை நகலெடுக்கவும்", createLink = "இணைப்பை உருவாக்கு",
         verifyPayeeNote = "செலுத்தும் முன் UPI செயலியில் பெயரைச் சரிபார்க்கவும்.",
@@ -156,7 +156,7 @@ object AppStrings {
     )
 
     private val GU = EN.copy(
-        navHome = "હોમ", navLinks = "લિંક્સ", navMore = "વધુ",
+        navHome = "હોમ", navLinks = "લિંક્સ", navMore = "સેટિંગ્સ",
         payWithUpi = "UPI એપથી ચૂકવો", payNow = "હમણાં ચૂકવો", iHavePaid = "મેં ચુકવણી કરી દીધી છે",
         copyUpiId = "UPI ID કોપી કરો", copyAmount = "રકમ કોપી કરો", createLink = "લિંક બનાવો",
         verifyPayeeNote = "ચુકવણી પહેલાં UPI એપમાં નામ ચકાસો.",
@@ -164,7 +164,7 @@ object AppStrings {
     )
 
     private val KN = EN.copy(
-        navHome = "ಹೋಮ್", navLinks = "ಲಿಂಕ್‌ಗಳು", navMore = "ಇನ್ನಷ್ಟು",
+        navHome = "ಹೋಮ್", navLinks = "ಲಿಂಕ್‌ಗಳು", navMore = "ಸೆಟ್ಟಿಂಗ್ಸ್",
         payWithUpi = "UPI ಆ್ಯಪ್‌ನಲ್ಲಿ ಪಾವತಿಸಿ", payNow = "ಈಗ ಪಾವತಿಸಿ", iHavePaid = "ನಾನು ಪಾವತಿಸಿದ್ದೇನೆ",
         copyUpiId = "UPI ID ಕಾಪಿ ಮಾಡಿ", copyAmount = "ಮೊತ್ತ ಕಾಪಿ ಮಾಡಿ", createLink = "ಲಿಂಕ್ ರಚಿಸಿ",
         verifyPayeeNote = "ಪಾವತಿಸುವ ಮೊದಲು UPI ಆ್ಯಪ್‌ನಲ್ಲಿ ಹೆಸರನ್ನು ಪರಿಶೀಲಿಸಿ.",
@@ -172,28 +172,28 @@ object AppStrings {
     )
 
     private val OR = EN.copy(
-        navHome = "ହୋମ୍", navLinks = "ଲିଙ୍କ୍", navMore = "ଅଧିକ",
+        navHome = "ହୋମ୍", navLinks = "ଲିଙ୍କ୍", navMore = "ସେଟିଂସ୍",
         payWithUpi = "UPI ଆପ୍‌ରେ ଦିଅନ୍ତୁ", payNow = "ଏବେ ପେ କରନ୍ତୁ", iHavePaid = "ମୁଁ ପେମେଣ୍ଟ କରିସାରିଛି",
         createLink = "ଲିଙ୍କ୍ ତିଆରି କରନ୍ତୁ",
         waitingForPayment = "ପେମେଣ୍ଟ ପାଇଁ ଅପେକ୍ଷା କରାଯାଉଛି",
     )
 
     private val ML = EN.copy(
-        navHome = "ഹോം", navLinks = "ലിങ്കുകൾ", navMore = "കൂടുതൽ",
+        navHome = "ഹോം", navLinks = "ലിങ്കുകൾ", navMore = "സെറ്റിംഗ്സ്",
         payWithUpi = "UPI ആപ്പിൽ അടയ്ക്കുക", payNow = "ഇപ്പോൾ അടയ്ക്കുക", iHavePaid = "ഞാൻ അടച്ചു കഴിഞ്ഞു",
         createLink = "ലിങ്ക് ഉണ്ടാക്കുക",
         waitingForPayment = "പേയ്‌മെന്റിനായി കാത്തിരിക്കുന്നു",
     )
 
     private val PA = EN.copy(
-        navHome = "ਹੋਮ", navLinks = "ਲਿੰਕ", navMore = "ਹੋਰ",
+        navHome = "ਹੋਮ", navLinks = "ਲਿੰਕ", navMore = "ਸੈਟਿੰਗਾਂ",
         payWithUpi = "UPI ਐਪ ਨਾਲ ਭੁਗਤਾਨ ਕਰੋ", payNow = "ਹੁਣੇ ਭੁਗਤਾਨ ਕਰੋ", iHavePaid = "ਮੈਂ ਭੁਗਤਾਨ ਕਰ ਦਿੱਤਾ ਹੈ",
         createLink = "ਲਿੰਕ ਬਣਾਓ",
         waitingForPayment = "ਭੁਗਤਾਨ ਦੀ ਉਡੀਕ ਹੈ",
     )
 
     private val AS = EN.copy(
-        navHome = "হোম", navLinks = "লিংক", navMore = "অধিক",
+        navHome = "হোম", navLinks = "লিংক", navMore = "ছেটিংছ",
         payWithUpi = "UPI এপৰ জৰিয়তে পৰিশোধ কৰক", payNow = "এতিয়াই পৰিশোধ কৰক", iHavePaid = "মই পৰিশোধ কৰিলোঁ",
         createLink = "লিংক বনাওক",
         waitingForPayment = "পেমেণ্টৰ বাবে অপেক্ষা কৰি আছে",

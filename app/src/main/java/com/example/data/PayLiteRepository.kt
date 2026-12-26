@@ -807,7 +807,7 @@ class PayLiteRepository(
             require(amountPaise in 100L..100_000_000L) { "Amount must be between ₹1 and ₹10,00,000" }
             val now = System.currentTimeMillis()
             if (!profile.canCreateLinks(now)) {
-                throw IllegalStateException("Free limit reached ($TRIAL_MAX_LINKS links / $TRIAL_DURATION_DAYS days). Activate ₹499/year in More to continue.")
+                throw IllegalStateException("Free limit reached ($TRIAL_MAX_LINKS links / $TRIAL_DURATION_DAYS days). Activate ₹499/year in Settings to continue.")
             }
 
             val linkId = PayLiteEngine.generateSecureId("lnk", 10)

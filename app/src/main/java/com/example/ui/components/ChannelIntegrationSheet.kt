@@ -1,7 +1,10 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,11 +21,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Android
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -44,7 +50,10 @@ import androidx.compose.ui.unit.dp
 import com.example.data.PaymentLink
 import com.example.data.UserProfile
 import com.example.domain.PayLiteEngine
+import com.example.ui.theme.EmeraldPrimary
 import com.example.ui.theme.JetBrainsMono
+import com.example.ui.theme.MintContainer
+import com.example.ui.theme.OnMintContainer
 import com.example.util.ShareHelper
 
 enum class LinkChannel(
@@ -55,36 +64,36 @@ enum class LinkChannel(
     val deliverables: List<String>,
 ) {
     OFFLINE_STORE(
-        label = "Offline Store",
-        badge = "Counter & QR",
+        label = "Store",
+        badge = "Counter QR Only",
         icon = Icons.Outlined.Storefront,
-        summary = "Best for shops, cafes, clinics & WhatsApp billing.",
+        summary = "Shops, cafes & clinics — Open/Random ₹ QR or Fixed ₹ QR.",
         deliverables = listOf(
-            "Fixed-amount Counter UPI QR (scan & download PNG)",
-            "Direct UPI payment link (upi://pay)",
-            "One-tap WhatsApp bill share message",
+            "Random / Open Amount QR (customer types any ₹ amount)",
+            "Fixed Individual QR (e.g. ₹200 or ₹399 only)",
+            "Downloadable PNG QR & one-tap WhatsApp bill share",
         )
     ),
     ONLINE_APP(
         label = "App",
-        badge = "Online • Android",
+        badge = "Android / Mobile App",
         icon = Icons.Outlined.Android,
-        summary = "Best for Kotlin / Compose / Flutter / React Native apps.",
+        summary = "Single fixed price OR dynamic multi-price (₹250, ₹376, ₹600, ₹449, ₹299...).",
         deliverables = listOf(
-            "UPI Deep Link Intent (GPay, PhonePe, Paytm + chooser)",
-            "Copyable Android Kotlin launch snippet + fallback",
-            "API key preview & HMAC-SHA256 webhook verification",
+            "Fixed ₹200 OR dynamic multi-price Kotlin launcher",
+            "Works with GPay, PhonePe, Paytm & any UPI app",
+            "Server webhook HMAC-SHA256 verification snippet",
         )
     ),
     ONLINE_WEBSITE(
         label = "Website",
-        badge = "Online • Web",
+        badge = "Web / E-commerce",
         icon = Icons.Outlined.Language,
-        summary = "Best for HTML, React, Next.js, WordPress & Shopify.",
+        summary = "Single fixed price OR dynamic multi-price (₹250, ₹376, ₹600, ₹449, ₹299...).",
         deliverables = listOf(
-            "Hosted <iframe> embed checkout widget",
-            "pay.js modal popup button snippet",
-            "Backend cURL order API + HMAC webhook verification",
+            "Dynamic /pay.js multi-price checkout buttons",
+            "Hosted <iframe> embed widget (dynamic amountPaise)",
+            "Backend Order API (cURL) + HMAC webhook verifier",
         )
     )
 }
@@ -97,9 +106,9 @@ fun LinkChannelSelector(
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            text = "Where will you use this link?",
+            text = "Where will you use this?",
             style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = FontWeight.Bold
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -117,13 +126,19 @@ fun LinkChannelSelector(
                         )
                     },
                     label = { Text(channel.label, maxLines = 1) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MintContainer,
+                        selectedLabelColor = OnMintContainer,
+                        selectedLeadingIconColor = EmeraldPrimary
+                    ),
                     modifier = Modifier.testTag("channel_${channel.name.lowercase()}")
                 )
             }
         }
         Surface(
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-            shape = RoundedCornerShape(10.dp),
+            color = MintContainer.copy(alpha = 0.65f),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, EmeraldPrimary.copy(alpha = 0.2f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -131,13 +146,13 @@ fun LinkChannelSelector(
                     text = "${selected.badge} — What you get:",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                    color = OnMintContainer
                 )
                 selected.deliverables.forEach { item ->
                     Text(
                         text = "• $item",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                        color = OnMintContainer
                     )
                 }
             }
@@ -145,6 +160,7 @@ fun LinkChannelSelector(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ChannelIntegrationDialog(
     link: PaymentLink,
@@ -152,14 +168,18 @@ fun ChannelIntegrationDialog(
     initialChannel: LinkChannel,
     onDismiss: () -> Unit,
     onToast: (String) -> Unit,
+    samplePricesRupees: List<Int> = listOf(250, 376, 600, 449, 299),
 ) {
     val context = LocalContext.current
     var channel by remember(link.id, initialChannel) { mutableStateOf(initialChannel) }
+    var storeOpenAmountQr by remember(link.id) { mutableStateOf(false) }
+    var multiPriceMode by remember(link.id) { mutableStateOf(true) }
 
     val apiKeyHint = profile?.apiKeyPreview?.ifBlank { "pl_live_YOUR_API_KEY" } ?: "pl_live_YOUR_API_KEY"
     val webhookSecretHint = profile?.webhookSecretPreview?.ifBlank { "whsec_YOUR_SECRET" } ?: "whsec_YOUR_SECRET"
     val webhookUrl = profile?.webhookUrl.orEmpty()
-    val upiUri = remember(link.id) {
+
+    val fixedUpiUri = remember(link.id) {
         PayLiteEngine.buildUpiDeepLink(
             link.upiId,
             link.payeeName,
@@ -167,17 +187,44 @@ fun ChannelIntegrationDialog(
             link.note.ifBlank { link.id.take(12) }
         )
     }
-    val shareUrl = "https://paylite.app/p/${link.id}"
-    val shareText = "Pay ${PayLiteEngine.formatInr(link.amountPaise)} to ${link.payeeName} (${link.upiId})\n" +
-        (if (link.note.isNotBlank()) "Note: ${link.note}\n" else "") +
-        shareUrl
-
-    val androidSnippet = remember(link.id, apiKeyHint) {
-        PayLiteEngine.buildAndroidAppSnippet(upiUri, link.payeeName, apiKeyHint)
+    val openUpiUri = remember(link.id) {
+        PayLiteEngine.buildOpenUpiQrLink(
+            link.upiId,
+            link.payeeName,
+            link.note
+        )
     }
-    val iframeSnippet = remember(link.id) { PayLiteEngine.buildEmbedIframeSnippet(link.id) }
-    val payJsSnippet = remember(link.id, apiKeyHint) {
-        PayLiteEngine.buildGatewayPayJsSnippet(link.payeeName, apiKeyHint, link.amountPaise, link.id)
+    val activeStoreUri = if (storeOpenAmountQr) openUpiUri else fixedUpiUri
+    val activeStoreAmountLabel = if (storeOpenAmountQr) "Any Amount (Customer enters)" else PayLiteEngine.formatInr(link.amountPaise)
+    val shareUrl = "https://paylite.app/p/${link.id}"
+    val shareText = if (storeOpenAmountQr) {
+        "Pay any amount to ${link.payeeName} (${link.upiId})\n$openUpiUri"
+    } else {
+        "Pay ${PayLiteEngine.formatInr(link.amountPaise)} to ${link.payeeName} (${link.upiId})\n" +
+            (if (link.note.isNotBlank()) "Note: ${link.note}\n" else "") +
+            shareUrl
+    }
+
+    val androidSnippet = remember(link.id, apiKeyHint, multiPriceMode, samplePricesRupees) {
+        if (multiPriceMode) {
+            PayLiteEngine.buildDynamicAndroidAppSnippet(link.upiId, link.payeeName, apiKeyHint, samplePricesRupees)
+        } else {
+            PayLiteEngine.buildAndroidAppSnippet(fixedUpiUri, link.payeeName, apiKeyHint)
+        }
+    }
+    val iframeSnippet = remember(link.id, multiPriceMode, samplePricesRupees) {
+        if (multiPriceMode) {
+            PayLiteEngine.buildDynamicMultiPriceIframeSnippet(samplePricesRupees)
+        } else {
+            PayLiteEngine.buildEmbedIframeSnippet(link.id)
+        }
+    }
+    val payJsSnippet = remember(link.id, apiKeyHint, multiPriceMode, samplePricesRupees) {
+        if (multiPriceMode) {
+            PayLiteEngine.buildDynamicMultiPricePayJsSnippet(link.payeeName, apiKeyHint, samplePricesRupees)
+        } else {
+            PayLiteEngine.buildGatewayPayJsSnippet(link.payeeName, apiKeyHint, link.amountPaise, link.id)
+        }
     }
     val curlSnippet = remember(link.id, apiKeyHint, webhookUrl) {
         PayLiteEngine.buildWebsiteApiCurlSnippet(link.amountPaise, link.id, webhookUrl, apiKeyHint)
@@ -190,9 +237,12 @@ fun ChannelIntegrationDialog(
         onDismissRequest = onDismiss,
         title = {
             Column {
-                Text("Setup & Integration Kit", style = MaterialTheme.typography.titleLarge)
                 Text(
-                    "${link.payeeName} • ${PayLiteEngine.formatInr(link.amountPaise)}",
+                    if (initialChannel == LinkChannel.OFFLINE_STORE) "Store QR Kit" else "App & Website Kit",
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                )
+                Text(
+                    "${link.payeeName} • ${if (initialChannel == LinkChannel.OFFLINE_STORE) activeStoreAmountLabel else PayLiteEngine.formatInr(link.amountPaise)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -202,36 +252,84 @@ fun ChannelIntegrationDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 460.dp)
+                    .heightIn(max = 470.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    LinkChannel.entries.forEach { ch ->
+                // CRITICAL: Store mode NEVER shows Website or App code options!
+                if (initialChannel != LinkChannel.OFFLINE_STORE) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(LinkChannel.ONLINE_APP, LinkChannel.ONLINE_WEBSITE).forEach { ch ->
+                            FilterChip(
+                                selected = channel == ch,
+                                onClick = { channel = ch },
+                                label = { Text(ch.label, maxLines = 1) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MintContainer,
+                                    selectedLabelColor = OnMintContainer
+                                ),
+                                modifier = Modifier.testTag("kit_tab_${ch.name.lowercase()}")
+                            )
+                        }
+                    }
+
+                    // Single vs Dynamic Multi-Price Switcher
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FilterChip(
-                            selected = channel == ch,
-                            onClick = { channel = ch },
-                            label = { Text(ch.label, maxLines = 1) },
-                            modifier = Modifier.testTag("kit_tab_${ch.name.lowercase()}")
+                            selected = !multiPriceMode,
+                            onClick = { multiPriceMode = false },
+                            label = { Text("Single (${PayLiteEngine.formatInr(link.amountPaise)})") },
+                            modifier = Modifier.testTag("kit_mode_single")
+                        )
+                        FilterChip(
+                            selected = multiPriceMode,
+                            onClick = { multiPriceMode = true },
+                            label = { Text("Multi-Price (Any ₹)") },
+                            modifier = Modifier.testTag("kit_mode_multi")
                         )
                     }
                 }
 
-                when (channel) {
+                when (if (initialChannel == LinkChannel.OFFLINE_STORE) LinkChannel.OFFLINE_STORE else channel) {
                     LinkChannel.OFFLINE_STORE -> {
+                        // Store QR Mode ONLY: Open/Random ₹ OR Fixed Individual ₹ (NO Website code!)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = storeOpenAmountQr,
+                                onClick = { storeOpenAmountQr = true },
+                                label = { Text("Random / Open ₹ QR") },
+                                leadingIcon = { Icon(Icons.Outlined.QrCode2, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MintContainer,
+                                    selectedLabelColor = OnMintContainer
+                                ),
+                                modifier = Modifier.testTag("store_qr_open")
+                            )
+                            FilterChip(
+                                selected = !storeOpenAmountQr,
+                                onClick = { storeOpenAmountQr = false },
+                                label = { Text("Fixed ${PayLiteEngine.formatInr(link.amountPaise)} QR") },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MintContainer,
+                                    selectedLabelColor = OnMintContainer
+                                ),
+                                modifier = Modifier.testTag("store_qr_fixed")
+                            )
+                        }
+
                         QrCodeCard(
-                            upiUri = upiUri,
+                            upiUri = activeStoreUri,
                             payeeName = link.payeeName,
-                            amountPaise = link.amountPaise,
-                            sizeDp = 156,
+                            amountPaise = if (storeOpenAmountQr) 0L else link.amountPaise,
+                            sizeDp = 168,
                             onShareQr = { bmp ->
                                 ShareHelper.shareBitmapPng(
                                     context,
                                     bmp,
-                                    "paylite_${link.id}.png",
+                                    "paylite_store_${link.id}.png",
                                     shareText
                                 )
                             }
@@ -242,8 +340,8 @@ fun ChannelIntegrationDialog(
                         ) {
                             OutlinedButton(
                                 onClick = {
-                                    ShareHelper.copyText(context, "UPI Link", upiUri)
-                                    onToast("UPI link copied")
+                                    ShareHelper.copyText(context, "Store UPI Link", activeStoreUri)
+                                    onToast("UPI QR link copied")
                                 },
                                 modifier = Modifier.weight(1f).height(48.dp)
                             ) {
@@ -253,6 +351,7 @@ fun ChannelIntegrationDialog(
                             }
                             Button(
                                 onClick = { ShareHelper.openWhatsAppShare(context, shareText) },
+                                colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary),
                                 modifier = Modifier.weight(1f).height(48.dp)
                             ) {
                                 Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -261,37 +360,29 @@ fun ChannelIntegrationDialog(
                             }
                         }
                         SetupStepsCard(
-                            title = "Offline Store Setup Steps",
+                            title = "Store Counter Steps",
                             steps = listOf(
-                                "Print or show the QR code at your counter so customers scan with any UPI app.",
-                                "For phone/chat orders, tap WhatsApp to send the exact bill link.",
-                                "Check your bank app / SMS for credit before handing over the order.",
-                                "Mark the link Paid inside the Links tab once credit is confirmed."
+                                "Use Random / Open ₹ QR on your counter standee so customers enter any bill amount.",
+                                "Use Fixed ₹ QR for individual fixed items (e.g. ₹200 or ₹399 only).",
+                                "Share directly on WhatsApp or download PNG to print.",
+                                "Verify credit in your bank app before handing over items."
                             )
                         )
                     }
 
                     LinkChannel.ONLINE_APP -> {
                         SetupStepsCard(
-                            title = "App Setup Steps (Android / Mobile)",
+                            title = if (multiPriceMode) "Dynamic Multi-Price App Setup" else "Single-Price App Setup",
                             steps = listOf(
-                                "Add <queries> for scheme=\"upi\" inside AndroidManifest.xml so Android 11+ can list GPay, PhonePe & Paytm.",
-                                "Paste the Kotlin UPI Intent snippet below into your Pay button and handle the return cleanly.",
-                                "Keep a fallback UI (Copy UPI ID + QR code) if no UPI app is installed.",
-                                "Never mark orders Paid from the app button tap — verify bank credit or signed webhook on your server.",
-                                "Store your API Key ($apiKeyHint) and Webhook Secret on your server, never inside the APK."
+                                "Add <queries> for scheme=\"upi\" in AndroidManifest.xml (Android 11+).",
+                                if (multiPriceMode) "Call launchPayLiteUpi(context, amountPaise, orderId, note) with ANY product price (₹250, ₹376, ₹600, ₹449, ₹299...)."
+                                else "Paste the fixed-price Kotlin UPI Intent snippet into your Pay button.",
+                                "Always keep a QR + Copy UPI ID fallback if no UPI app is installed.",
+                                "Verify payment via bank alert / signed server webhook — never trust client button taps."
                             )
                         )
                         CopyableCodeCard(
-                            title = "1. Direct UPI Deep Link",
-                            code = upiUri,
-                            onCopy = {
-                                ShareHelper.copyText(context, "UPI Deep Link", upiUri)
-                                onToast("UPI deep link copied")
-                            }
-                        )
-                        CopyableCodeCard(
-                            title = "2. Android Kotlin Launcher Snippet",
+                            title = if (multiPriceMode) "1. Dynamic Multi-Price Kotlin Helper" else "1. Android Kotlin Launcher",
                             code = androidSnippet,
                             onCopy = {
                                 ShareHelper.copyText(context, "Android Kotlin Snippet", androidSnippet)
@@ -299,7 +390,7 @@ fun ChannelIntegrationDialog(
                             }
                         )
                         CopyableCodeCard(
-                            title = "3. Server Webhook HMAC Verification",
+                            title = "2. Server Webhook HMAC Verification",
                             code = webhookSnippet,
                             onCopy = {
                                 ShareHelper.copyText(context, "Webhook Verify Snippet", webhookSnippet)
@@ -310,29 +401,29 @@ fun ChannelIntegrationDialog(
 
                     LinkChannel.ONLINE_WEBSITE -> {
                         SetupStepsCard(
-                            title = "Website Setup Steps (HTML / React / Shopify)",
+                            title = if (multiPriceMode) "Dynamic Multi-Price Website Setup" else "Single-Price Website Setup",
                             steps = listOf(
-                                "Create each order & calculate amount on your backend server using the cURL/API format below.",
-                                "Paste either the pay.js popup snippet or the <iframe> widget on your checkout page.",
-                                "Configure your HTTPS Webhook URL in Setup Wizard / Account → Developer.",
-                                "Verify the X-PayLite-Signature HMAC-SHA256 header on every webhook callback before fulfilling orders.",
-                                "Replace YOUR-PAYLITE-SERVER with your deployed backend host (required for live /pay.js & webhooks)."
+                                if (multiPriceMode) "One /pay.js script handles ALL your product prices (₹250, ₹376, ₹600, ₹449, ₹299, or 100+ items)."
+                                else "Embed this fixed ₹${PayLiteEngine.formatAmountPlain(link.amountPaise)} checkout widget or /pay.js button.",
+                                "Create locked orders on your backend server using the API cURL format below.",
+                                "Verify X-PayLite-Signature HMAC-SHA256 on every webhook callback before shipping.",
+                                "Replace YOUR-PAYLITE-SERVER with your deployed backend URL."
                             )
                         )
                         CopyableCodeCard(
-                            title = "1. Embed <iframe> Widget",
-                            code = iframeSnippet,
-                            onCopy = {
-                                ShareHelper.copyText(context, "Embed Iframe Snippet", iframeSnippet)
-                                onToast("Iframe snippet copied")
-                            }
-                        )
-                        CopyableCodeCard(
-                            title = "2. pay.js Modal Button",
+                            title = if (multiPriceMode) "1. Dynamic Multi-Price /pay.js Script" else "1. Fixed /pay.js Modal Button",
                             code = payJsSnippet,
                             onCopy = {
                                 ShareHelper.copyText(context, "pay.js Snippet", payJsSnippet)
                                 onToast("pay.js snippet copied")
+                            }
+                        )
+                        CopyableCodeCard(
+                            title = if (multiPriceMode) "2. Dynamic <iframe> Widget" else "2. Embed <iframe> Widget",
+                            code = iframeSnippet,
+                            onCopy = {
+                                ShareHelper.copyText(context, "Embed Iframe Snippet", iframeSnippet)
+                                onToast("Iframe snippet copied")
                             }
                         )
                         CopyableCodeCard(
