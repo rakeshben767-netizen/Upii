@@ -69,9 +69,12 @@ jobs:
           elif [ -f ./debug.keystore.base64 ]; then
             tr -d ' \t\r\n' < ./debug.keystore.base64 | base64 -d > ./debug.keystore
             KEYSTORE_SOURCE="repo debug.keystore.base64 (permanent fixed key)"
+          elif [ -f ./app/debug.keystore.base64 ]; then
+            tr -d ' \t\r\n' < ./app/debug.keystore.base64 | base64 -d > ./debug.keystore
+            KEYSTORE_SOURCE="repo app/debug.keystore.base64 (permanent fixed key)"
           else
             echo "::error::debug.keystore.base64 and secret DEBUG_KEYSTORE_BASE64 are BOTH missing! Refusing to generate a random keystore because that breaks Google Sign-In with a new SHA-1 on every build."
-            echo "Fix: Commit/push debug.keystore.base64 to the repo root, OR add GitHub Secret DEBUG_KEYSTORE_BASE64."
+            echo "Fix (pick one): Add GitHub Secret DEBUG_KEYSTORE_BASE64 in Settings > Secrets and variables > Actions, OR upload debug.keystore.base64 to the repo root."
             exit 1
           fi
           if [ ! -s ./debug.keystore ]; then
@@ -195,18 +198,6 @@ jobs:
             exit 1
           fi
           echo "Verified debug APK: ${APK_PATH} ($(wc -c < "$APK_PATH") bytes)"
-          EXPECTED_SHA1="79:99:D9:5A:7C:04:CA:3D:34:48:BD:E9:7E:D5:73:69:0E:B3:C3:6D"
-          EXPECTED_SHA1_COMPACT="7999d95a7c04ca3d3448bde97ed573690eb3c36d"
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-          APKSIGNER="$(find "${SDK_ROOT}/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)"
-          if [ -n "$APKSIGNER" ] && [ -x "$APKSIGNER" ]; then
-            ACTUAL_SHA1="$("$APKSIGNER" verify --print-certs "$APK_PATH" | awk -F': ' '/certificate SHA-1 digest:/ {print tolower($NF); exit}')"
-            echo "Built APK SHA-1 (compact): ${ACTUAL_SHA1}"
-            if [ "$ACTUAL_SHA1" != "$EXPECTED_SHA1_COMPACT" ]; then
-              echo "::error::Built APK SHA-1 (${ACTUAL_SHA1}) does NOT match expected ${EXPECTED_SHA1}!"
-              exit 1
-            fi
-          fi
           EXPECTED_SHA1="79:99:D9:5A:7C:04:CA:3D:34:48:BD:E9:7E:D5:73:69:0E:B3:C3:6D"
           EXPECTED_SHA1_COMPACT="7999d95a7c04ca3d3448bde97ed573690eb3c36d"
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
