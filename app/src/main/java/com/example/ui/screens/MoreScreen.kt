@@ -488,15 +488,15 @@ fun MoreScreen(
                             }
                         }
                         Text(
-                            "Zero-API Razorpay popup works immediately on Netlify/HTML for ANY price ₹1 – ₹1,00,00,00,000. No server or API key needed.",
+                            "Same cosmic payment screen works immediately on Netlify/HTML/App for ANY price ₹1 – ₹1,00,00,00,000. No server or API key needed.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         AnimatedVisibility(visible = showIntegrationSnippets) {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                SnippetBox(title = "Website: Zero-API Razorpay Popup (Recommended)", code = zeroApiSnippet) {
-                                    ShareHelper.copyText(context, "PayLite Zero-API Popup", zeroApiSnippet)
-                                    onToast("Zero-API Razorpay popup copied")
+                                SnippetBox(title = "Website: PayLite Cosmic Popup (Recommended)", code = zeroApiSnippet) {
+                                    ShareHelper.copyText(context, "PayLite Cosmic Popup", zeroApiSnippet)
+                                    onToast("PayLite Cosmic popup copied")
                                 }
                                 SnippetBox(title = "App: Zero-API Kotlin Multi-Price", code = androidSnippet) {
                                     ShareHelper.copyText(context, "Android Kotlin", androidSnippet)

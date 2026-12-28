@@ -693,7 +693,7 @@ fun HomeScreen(
                                         ) {
                                             Text(
                                                 if (homeMode == HomeMode.WEBSITE) {
-                                                    "Zero-API Razorpay Popup (Paste before </body>)"
+                                                    "PayLite Cosmic Popup (Paste before </body>)"
                                                 } else {
                                                     "${homeMode.label} ${if (onlineMultiPrice) "Multi-Price" else "Single-Price"} Code"
                                                 },
@@ -712,7 +712,7 @@ fun HomeScreen(
                                         }
                                         if (homeMode == HomeMode.WEBSITE) {
                                             Text(
-                                                "No API key & no backend server needed. Works immediately on Netlify, HTML, WordPress & React for any ₹1–₹1,00,00,00,000 button.",
+                                                "Same cosmic payment screen as this app! Remove any old custom popup script in index.html, then paste ONCE before </body>. Works for ₹1–₹1,00,00,00,000.",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = OnMintContainer
                                             )

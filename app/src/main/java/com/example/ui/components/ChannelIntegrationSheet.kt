@@ -89,9 +89,9 @@ enum class LinkChannel(
         label = "Website",
         badge = "Web / Netlify / E-commerce",
         icon = Icons.Outlined.Language,
-        summary = "Zero-API Razorpay-style popup for ANY price ₹1 – ₹1,00,00,00,000.",
+        summary = "Zero-API PayLite Cosmic popup for ANY price ₹1 – ₹1,00,00,00,000.",
         deliverables = listOf(
-            "Instant Zero-API Razorpay-style popup (no server or API key needed)",
+            "Same-to-same PayLite Cosmic popup (no server or API key needed)",
             "Auto-hooks Buy ₹473 / ₹694 / multi-product buttons on Netlify & HTML",
             "Optional server-mode /pay.js, <iframe>, cURL & HMAC webhook code",
         )
@@ -411,18 +411,18 @@ fun ChannelIntegrationDialog(
                         SetupStepsCard(
                             title = "Netlify / Website 2-Step Setup (Zero API)",
                             steps = listOf(
-                                "Remove any old <script src=\"https://YOUR-PAYLITE-SERVER/pay.js\"> line that caused 'Payment system load nahi hua'.",
-                                "Paste the Zero-API Razorpay-style <script> below ONCE right before </body> in your HTML.",
-                                "Clicking ANY Buy ₹473 / Pay ₹694 button (₹1 – ₹1,00,00,00,000) opens the QR + GPay/PhonePe/Paytm modal instantly!",
+                                "Remove any old custom payment modal or <script src=\"https://YOUR-PAYLITE-SERVER/pay.js\"> from index.html.",
+                                "Paste the PayLite Cosmic <script> below ONCE right before </body> in your HTML.",
+                                "Clicking ANY Buy ₹473 / Pay ₹694 button (₹1 – ₹1,00,00,00,000) opens this exact same cosmic payment screen!",
                                 "Bank/NPCI UPI apps usually limit a single transfer to ₹1,00,000. Verify credit in your bank app before delivering."
                             )
                         )
                         CopyableCodeCard(
-                            title = "1. Zero-API Razorpay Popup (Recommended — Works Now)",
+                            title = "1. PayLite Cosmic Popup (Recommended — Same UI)",
                             code = zeroApiPopupSnippet,
                             onCopy = {
-                                ShareHelper.copyText(context, "PayLite Zero-API Popup", zeroApiPopupSnippet)
-                                onToast("Zero-API Razorpay popup script copied!")
+                                ShareHelper.copyText(context, "PayLite Cosmic Popup", zeroApiPopupSnippet)
+                                onToast("PayLite Cosmic popup script copied!")
                             }
                         )
                         CopyableCodeCard(
